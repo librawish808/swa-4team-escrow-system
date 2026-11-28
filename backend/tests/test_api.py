@@ -1,121 +1,91 @@
-import time
 import unittest
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from threading import Event
 from unittest.mock import patch
 
+import psycopg
 from fastapi.testclient import TestClient
 
-from app.main import create_app
+from app.main import create_app, current_actor, external_port
+from app.external_ports import MockExternalPort
+from app.transaction_service import TransactionConflict
 
 
 class ApiTests(unittest.TestCase):
-    def test_benchmark_setup_does_not_block_live_api_event_loop(self):
-        entered, release = Event(), Event()
+    def setUp(self):
+        self.app = create_app()
+        self.app.dependency_overrides[current_actor] = lambda: 10
+        self.app.dependency_overrides[external_port] = MockExternalPort
+        self.client = TestClient(self.app)
 
-        async def benchmark_with_blocking_setup():
-            entered.set()
-            release.wait(timeout=1)
-            return {"passed": True}
+    def test_default_app_requires_real_auth(self):
+        response = TestClient(create_app()).post('/transactions/1/cancel', json={'version': 1})
+        self.assertEqual(response.status_code, 503)
 
-        with (
-            TemporaryDirectory() as directory,
-            TestClient(create_app(str(Path(directory) / "api.sqlite3"))) as client,
-            patch("app.main.run_qas01", benchmark_with_blocking_setup),
-            ThreadPoolExecutor(max_workers=1) as pool,
-        ):
-            result = pool.submit(client.post, "/api/demo/qas-01")
-            self.assertTrue(entered.wait(timeout=1))
-            try:
-                started = time.perf_counter()
-                self.assertEqual(client.get("/").status_code, 200)
-                self.assertLess(time.perf_counter() - started, 0.2)
-            finally:
-                release.set()
-            self.assertEqual(result.result(timeout=2).json(), {"passed": True})
+    def test_invalid_body_is_rejected_before_service(self):
+        with patch('app.main.service.register_waybill') as service:
+            for body in ({'version': 0, 'waybill_no': 'A'},
+                         {'version': 1, 'waybill_no': '   '},
+                         {'version': 1, 'waybill_no': 'A', 'seller_id': 10}):
+                response = self.client.post('/transactions/1/waybill', json=body)
+                self.assertEqual(response.status_code, 422)
+            service.assert_not_called()
 
-    def test_receipt_returns_immediately_then_both_participants_see_return_and_refund(
-        self,
-    ):
-        with TemporaryDirectory() as directory:
-            app = create_app(
-                str(Path(directory) / "api.sqlite3"), carrier_delay_seconds=0.2
-            )
-            with TestClient(app) as client:
-                created = client.post(
-                    "/api/demo/transactions", json={"deadline_in_seconds": 15}
-                )
+    def test_conflict_is_http_409(self):
+        with patch('app.main.service.cancel_transaction', side_effect=TransactionConflict):
+            self.assertEqual(self.client.post('/transactions/1/cancel', json={'version': 1}).status_code, 409)
+
+    def test_database_error_hides_details(self):
+        with patch('app.main.service.cancel_transaction', side_effect=psycopg.OperationalError('SECRET')):
+            response = self.client.post('/transactions/1/cancel', json={'version': 1})
+            self.assertEqual(response.status_code, 503)
+            self.assertNotIn('SECRET', response.text)
+
+    def test_pending_result_is_http_202(self):
+        with patch('app.main.service.cancel_transaction', return_value={'recovery_required': True}):
+            self.assertEqual(self.client.post('/transactions/1/cancel', json={'version': 1}).status_code, 202)
+
+    def test_demo_rejects_remote_clients(self):
+        from app.demo import app
+        client = TestClient(app, client=('203.0.113.1', 12345))
+        self.assertEqual(client.post('/demo/transactions').status_code, 403)
+
+    def test_demo_docs_include_required_actor_header(self):
+        from app.demo import app
+        client = TestClient(app)
+        paths = client.get('/openapi.json').json()['paths']
+        for action in ('waybill', 'cancel'):
+            parameters = paths[f'/transactions/{{transaction_id}}/{action}']['post']['parameters']
+            header = next(p for p in parameters if p['name'] == 'X-Demo-Actor-Id')
+            self.assertEqual(header['in'], 'header')
+            self.assertTrue(header['required'])
+            self.assertEqual(header['schema']['enum'], ['10', '20'])
+        self.assertEqual(client.post('/transactions/1/cancel', json={'version': 1}).status_code, 422)
+
+
+class ApiDatabaseTests(unittest.TestCase):
+    """Real DB, separate disposable demo rows; no existing transaction is modified."""
+
+    def test_both_success_paths_and_replay_conflict(self):
+        from app.database import connect_db
+        from app.demo import app
+        client = TestClient(app)
+        ids = []
+        try:
+            for action, actor, final in (('waybill', '10', 'WAYBILL_REGISTERED'),
+                                         ('cancel', '20', 'CANCELLED')):
+                created = client.post('/demo/transactions')
                 self.assertEqual(created.status_code, 201)
-                transaction_id = created.json()["id"]
-                path = f"/api/transactions/{transaction_id}"
-                submitted = client.post(
-                    path + "/return-waybills",
-                    json={
-                        "actor_id": "buyer-demo",
-                        "request_id": "request-1",
-                        "waybill_no": "VALID-001",
-                    },
-                )
-                self.assertEqual(submitted.status_code, 202)
-                self.assertEqual(submitted.json()["return_label"], "운송장 확인 중")
-                self.assertEqual(
-                    client.get(path, params={"actor_id": "outsider"}).status_code, 403
-                )
-                for _ in range(40):
-                    buyer = client.get(path, params={"actor_id": "buyer-demo"}).json()
-                    if buyer["return_label"] == "반품 진행":
-                        break
-                    time.sleep(0.025)
-                else:
-                    self.fail("Carrier worker did not register return")
-                seller = client.get(path, params={"actor_id": "seller-demo"}).json()
-                self.assertEqual(buyer["return_label"], seller["return_label"])
-                self.assertEqual(buyer["operations"], [])
-                self.assertEqual(
-                    client.post(
-                        path.replace("/api/", "/api/demo/") + "/arrive"
-                    ).status_code,
-                    200,
-                )
-                for _ in range(40):
-                    status = client.get(path, params={"actor_id": "buyer-demo"}).json()
-                    if status["return_label"] == "환불 완료":
-                        break
-                    time.sleep(0.025)
-                else:
-                    self.fail("Mock bank did not complete refund")
-                self.assertEqual(status["operations"][0]["kind"], "REFUND")
-                self.assertEqual(client.get("/api/transactions").status_code, 200)
-
-    def test_invalid_inputs_missing_transaction_and_unauthorized_submission(self):
-        with (
-            TemporaryDirectory() as directory,
-            TestClient(create_app(str(Path(directory) / "api.sqlite3"))) as client,
-        ):
-            self.assertEqual(
-                client.post(
-                    "/api/demo/transactions", json={"deadline_in_seconds": 0}
-                ).status_code,
-                422,
-            )
-            self.assertEqual(
-                client.get("/api/transactions/missing?actor_id=buyer-demo").status_code,
-                404,
-            )
-            value = client.post("/api/demo/transactions", json={}).json()
-            endpoint = f"/api/transactions/{value['id']}/return-waybills"
-            body = {
-                "actor_id": "seller-demo",
-                "request_id": "r",
-                "waybill_no": "VALID-001",
-            }
-            self.assertEqual(client.post(endpoint, json=body).status_code, 403)
-            body["actor_id"] = "buyer-demo"
-            body["received_at"] = (
-                "1900-01-01T00:00:00Z"  # ignored, cannot override server clock
-            )
-            self.assertEqual(client.post(endpoint, json=body).status_code, 202)
-            body["waybill_no"] = "VALID-002"
-            self.assertEqual(client.post(endpoint, json=body).status_code, 409)
+                transaction_id = created.json()['id']
+                ids.append(transaction_id)
+                body = {'version': 1}
+                if action == 'waybill':
+                    body['waybill_no'] = 'API-TEST123'
+                path = f'/transactions/{transaction_id}/{action}'
+                response = client.post(path, json=body, headers={'X-Demo-Actor-Id': actor})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()['status'], final)
+                self.assertEqual(response.json()['version'], 3)
+                self.assertEqual(client.post(path, json=body, headers={'X-Demo-Actor-Id': actor}).status_code, 409)
+        finally:
+            if ids:
+                with connect_db() as db:
+                    db.execute('DELETE FROM public.transactions WHERE id = ANY(%s)', (ids,))

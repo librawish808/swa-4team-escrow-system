@@ -1,19 +1,54 @@
+"""HTTP API with injectable authentication, QAS-02 conflict routes, and QAS-01 reliability routes."""
+
 import asyncio
 import os
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from pathlib import Path
+from pathlib import Path as FilePath
+from typing import Annotated
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+import psycopg
 
-from .adapters import MockBankPort, MockDeliveryPort
-from .benchmark import run_qas01, run_qas01_stress
-from .domain import DomainError
-from .repository import SqlTransactionRepository
-from .runner import DeadlineRecoveryRunner
-from .service import TransactionService
+from app import transaction_service as service
+from app.adapters import MockBankPort, MockDeliveryPort
+from app.benchmark import run_qas01, run_qas01_stress
+from app.domain import DomainError
+from app.external_ports import ExternalPort
+from app.repository import SqlTransactionRepository
+from app.runner import DeadlineRecoveryRunner
+from app.service import TransactionService
+
+
+def current_actor() -> int:
+    raise HTTPException(503, "Authentication adapter is not configured")
+
+
+def external_port() -> ExternalPort:
+    raise HTTPException(503, "Bank/carrier adapter is not configured")
+
+
+class OperationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int = Field(ge=1, strict=True, examples=[1])
+
+
+class WaybillRequest(OperationRequest):
+    waybill_no: str = Field(
+        min_length=1, max_length=100, pattern=r"\S", examples=["TEST123"]
+    )
+
+
+class OperationResponse(BaseModel):
+    id: int
+    status: str
+    version: int
+    amount: int
+    external_result: str
+    recovery_required: bool
+    idempotency_key: str
 
 
 class DemoTransaction(BaseModel):
@@ -26,21 +61,26 @@ class ReturnWaybill(BaseModel):
     waybill_no: str = Field(min_length=1, max_length=100, pattern=r"^[A-Z0-9-]+$")
 
 
-def create_app(database_path=None, carrier_delay_seconds=3.0):
+def create_app(
+    actor_dependency=current_actor,
+    *,
+    database_path=None,
+    carrier_delay_seconds=3.0,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         path = database_path or os.environ.get(
             "ESCROW_DB_PATH",
-            str(Path(__file__).resolve().parents[1] / "data" / "escrow.sqlite3"),
+            str(FilePath(__file__).resolve().parents[1] / "data" / "escrow.sqlite3"),
         )
         repository = SqlTransactionRepository(path)
-        service = TransactionService(
+        qas01_service = TransactionService(
             repository,
             MockDeliveryPort(carrier_delay_seconds),
             MockBankPort(repository),
         )
-        runner = DeadlineRecoveryRunner(service)
-        app.state.service = service
+        runner = DeadlineRecoveryRunner(qas01_service)
+        app.state.service = qas01_service
         app.state.benchmark_lock = asyncio.Lock()
         await runner.start()
         try:
@@ -48,7 +88,24 @@ def create_app(database_path=None, carrier_delay_seconds=3.0):
         finally:
             await runner.stop()
 
-    app = FastAPI(title="Escrow QAS-01 reliability demo", lifespan=lifespan)
+    app = FastAPI(title="Escrow transaction API", lifespan=lifespan)
+
+    @app.exception_handler(service.TransactionConflict)
+    async def conflict_handler(request, exc):
+        return JSONResponse(
+            status_code=409,
+            content={"detail": "거래 상태·버전 또는 요청 권한을 확인하세요."},
+        )
+
+    @app.exception_handler(psycopg.Error)
+    async def database_error_handler(request, exc):
+        # A commit may have succeeded. Do not expose SQL or encourage blind retry.
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "DB 처리 결과를 확인할 수 없습니다. 재요청 전에 거래 상태를 확인하세요."
+            },
+        )
 
     @app.exception_handler(DomainError)
     async def domain_error_handler(request: Request, error: DomainError):
@@ -58,25 +115,72 @@ def create_app(database_path=None, carrier_delay_seconds=3.0):
 
     @app.get("/")
     def root():
-        return {"message": "Backend running", "scenario": "QAS-01", "mode": "demo"}
+        return {"message": "Backend running"}
 
+    # --- QAS-02 routes (from main) ---
+    @app.post(
+        "/transactions/{transaction_id}/waybill",
+        response_model=OperationResponse,
+        responses={
+            202: {"description": "처리 중: 복구 확인 필요"},
+            409: {"description": "거래 충돌"},
+        },
+    )
+    def waybill(
+        transaction_id: Annotated[int, Path(ge=1)],
+        body: WaybillRequest,
+        actor: Annotated[int, Depends(actor_dependency)],
+        port: Annotated[ExternalPort, Depends(external_port)],
+    ):
+        result = service.register_waybill(
+            transaction_id, body.version, actor, body.waybill_no, port
+        )
+        return (
+            JSONResponse(status_code=202, content=result)
+            if result["recovery_required"]
+            else result
+        )
+
+    @app.post(
+        "/transactions/{transaction_id}/cancel",
+        response_model=OperationResponse,
+        responses={
+            202: {"description": "처리 중: 복구 확인 필요"},
+            409: {"description": "거래 충돌"},
+        },
+    )
+    def cancel(
+        transaction_id: Annotated[int, Path(ge=1)],
+        body: OperationRequest,
+        actor: Annotated[int, Depends(actor_dependency)],
+        port: Annotated[ExternalPort, Depends(external_port)],
+    ):
+        result = service.cancel_transaction(transaction_id, body.version, actor, port)
+        return (
+            JSONResponse(status_code=202, content=result)
+            if result["recovery_required"]
+            else result
+        )
+
+    # --- QAS-01 reliability & return deadline routes ---
     @app.get("/api/transactions")
     def list_transactions(request: Request):
-        service = request.app.state.service
+        qas01_service = request.app.state.service
         return [
-            service.get_transaction_status(i) for i in service.repository.list_ids()
+            qas01_service.get_transaction_status(i)
+            for i in qas01_service.repository.list_ids()
         ]
 
     @app.post("/api/demo/transactions", status_code=201)
     def create_demo_transaction(body: DemoTransaction, request: Request):
-        service = request.app.state.service
+        qas01_service = request.app.state.service
         notice_at = (
-            service.clock()
+            qas01_service.clock()
             + timedelta(seconds=body.deadline_in_seconds)
             - timedelta(hours=72)
         )
-        transaction_id = service.repository.create_approved_return(notice_at)
-        return service.get_transaction_status(transaction_id)
+        transaction_id = qas01_service.repository.create_approved_return(notice_at)
+        return qas01_service.get_transaction_status(transaction_id)
 
     @app.get("/api/transactions/{transaction_id}")
     def get_transaction(transaction_id: str, actor_id: str, request: Request):
@@ -86,17 +190,17 @@ def create_app(database_path=None, carrier_delay_seconds=3.0):
 
     @app.post("/api/transactions/{transaction_id}/return-waybills", status_code=202)
     def register_waybill(transaction_id: str, body: ReturnWaybill, request: Request):
-        service = request.app.state.service
-        service.register_return_waybill(
+        qas01_service = request.app.state.service
+        qas01_service.register_return_waybill(
             transaction_id, body.actor_id, body.request_id, body.waybill_no
         )
-        return service.get_transaction_status(transaction_id, body.actor_id)
+        return qas01_service.get_transaction_status(transaction_id, body.actor_id)
 
     @app.post("/api/demo/transactions/{transaction_id}/arrive")
     def mock_return_arrival(transaction_id: str, request: Request):
-        service = request.app.state.service
-        service.mark_mock_arrived(transaction_id)
-        return service.get_transaction_status(transaction_id)
+        qas01_service = request.app.state.service
+        qas01_service.mark_mock_arrived(transaction_id)
+        return qas01_service.get_transaction_status(transaction_id)
 
     @app.post("/api/demo/qas-01")
     async def benchmark(request: Request):
@@ -104,7 +208,6 @@ def create_app(database_path=None, carrier_delay_seconds=3.0):
         if lock.locked():
             raise DomainError("100건 검증이 이미 실행 중입니다.")
         async with lock:
-            # Keep synchronous benchmark setup away from the live deadline loop.
             return await asyncio.to_thread(lambda: asyncio.run(run_qas01()))
 
     @app.post("/api/demo/qas-01/stress")
