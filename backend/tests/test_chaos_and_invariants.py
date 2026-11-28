@@ -79,14 +79,18 @@ class ChaosAndInvariantTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 await runner.stop()
 
-            # Crash 2: Worker crashes while holding carrier lease; new worker takes over; zombie blocked
+            # Crash 2: Worker crashes while holding default 30s carrier lease; handoff after lease expiry, zombie blocked
             now = deadline - timedelta(milliseconds=50)
             tx2 = repo1_restarted.create_approved_return(deadline - timedelta(hours=72))
             svc1_restarted.register_return_waybill(tx2, "buyer-demo", "c2", "VALID-002")
-            zombie_claim = repo1_restarted.claim_receipt(now, lease_seconds=1)
+            zombie_claim = repo1_restarted.claim_receipt(now)  # default lease_seconds=30
             self.assertIsNotNone(zombie_claim)
-            now = now + timedelta(seconds=2)
-            new_claim = repo1_restarted.claim_receipt(now, lease_seconds=30)
+            # Before 30s lease expires, another worker cannot steal the in-flight job
+            self.assertIsNone(
+                repo1_restarted.claim_receipt(now + timedelta(seconds=29))
+            )
+            now = now + timedelta(seconds=30)
+            new_claim = repo1_restarted.claim_receipt(now)
             self.assertIsNotNone(new_claim)
             self.assertTrue(
                 repo1_restarted.finish_receipt(

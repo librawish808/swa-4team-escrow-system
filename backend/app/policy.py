@@ -261,11 +261,11 @@ class FulfillmentPolicy:
                 expected_version=version,
                 status_code=409,
             )
-        if tx.get("status") != TransactionStatus.WAYBILL_REGISTERED and not context.waybill_registered:
+        if tx.get("status") != TransactionStatus.WAYBILL_REGISTERED:
             return PolicyDecision(
                 verdict=DecisionType.REJECT,
                 decision_id=_decision_id(),
-                reason="발송 등록된 거래만 구매확정할 수 있습니다.",
+                reason="발송 등록 상태의 거래만 구매확정할 수 있습니다.",
                 expected_version=version,
                 status_code=409,
             )

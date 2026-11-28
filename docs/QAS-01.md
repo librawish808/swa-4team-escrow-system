@@ -71,5 +71,5 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | **1. 성능 (Tail Latency & Bulkhead)** | 1,000건 동시 경합에서 개별 결정 `p95 ≤ 50ms`, `p99 ≤ 100ms`, `max ≤ 200ms` / 외부 100% 타임아웃 중 독립 접수·조회 API `p99 ≤ 50ms` | `backend/app/benchmark.py` (`run_qas01_stress`), `POST /api/demo/qas-01/stress`, `test_chaos_and_invariants.py` | 1,000건: `p50 1.47ms`, `p95 1.87ms`, `p99 2.39ms`, `max 4.23ms`, 지급 0건 / 외부 전면 장애 중 독립 API `p99 ≤ 50ms` |
 | **2. 관계적 정합성 (Invariants)** | 전 DB·모의 은행 원장 자동 대조에서 모순 레코드 **0건** (원금 배타성, 인과 순서, DB↔은행 원장 대칭차집합 `∅`, 단조 버전, 자금 보존 법칙) | `backend/app/invariants.py` (`InvariantChecker`, `verify_money_conservation`) | 100건·1,000건 벤치마크 및 모든 Chaos 시나리오 위반 **0건** |
-| **3. 장애 주입 복구 (Chaos)** | 4개 크래시 지점(접수 직후·택배 대기 중·지시 저장 직후·응답 유실 `UNKNOWN`)에서 **RPO=0, RTO ≤ 5초, 중복 이체 0건**, 좀비 워커 Fencing 차단, UI↔DB 단조 읽기·양측 대칭성 | `backend/tests/test_chaos_and_invariants.py` | 4개 크래시 지점·전면 장애 Fail-Safe·좀비 워커 차단·양측 뷰 일치 **전원 통과** |
+| **3. 장애 주입 복구 (Chaos)** | 미점유 작업(접수 직후·지시 저장 직후·응답 유실 `UNKNOWN`) 재시작 복구 **RPO=0, RTO ≤ 5초**, 점유(lease) 중 워커 중단 인계 **RTO ≤ `lease_seconds`(기본 30초)**, 중복 이체 0건, 좀비 워커 Fencing 차단, UI↔DB 단조 읽기·양측 대칭성 | `backend/tests/test_chaos_and_invariants.py` | 4개 크래시 지점(기본 30초 lease 만료 인계 포함)·전면 장애 Fail-Safe·좀비 워커 차단·양측 뷰 일치 **전원 통과** |
 

@@ -58,7 +58,7 @@
 | --- | --- | --- | --- |
 | 4-1 | 성능 강화 (1,000건 Tail Latency + Bulkhead) | `SqlTransactionRepository` WAL `synchronous=NORMAL` 적용, `benchmark.py`에 `percentile()` 및 `run_qas01_stress(runs=1000)` 추가, `POST /api/demo/qas-01/stress` 엔드포인트 추가 | 1,000건 경합 `p50=1.472ms`, `p95=1.871ms`, `p99=2.386ms`, `max=4.226ms`, 지급 0건 / 외부 100% 장애 중 독립 API `p99 ≤ 50ms` |
 | 4-2 | 관계적 정합성 검증기 (`InvariantChecker`) | `backend/app/invariants.py`에 원금 배타성·인과 순서·DB↔은행 원장 대칭차집합 `∅`·단조 버전·자금 보존 법칙(`verify_money_conservation`) 자동 검증기 구현 및 벤치마크 연동 | 100건·1,000건 벤치마크 및 Chaos 테스트 위반 **0건** (부정 테스트로 위반 탐지 확인) |
-| 4-3 | 장애 주입(Chaos) & UI-DB 정합성 | `backend/tests/test_chaos_and_invariants.py`에 4개 크래시 지점 복구(RPO=0, RTO ≤ 5초), 좀비 워커 Fencing 차단, 전면 외부 장애 Fail-Safe, UI↔DB 단조 읽기·양측 대칭성 테스트 추가 | 전체 통과 (`34/34` tests OK) |
+| 4-3 | 장애 주입(Chaos) & UI-DB 정합성 | `backend/tests/test_chaos_and_invariants.py`에 4개 크래시 지점 복구(미점유 작업 재시작 RTO ≤ 5초, 점유 중 워커 중단 인계 RTO ≤ 기본 `lease_seconds` 30초, RPO=0), 좀비 워커 Fencing 차단, 전면 외부 장애 Fail-Safe, UI↔DB 단조 읽기·양측 대칭성 테스트 추가 | 전체 통과 (`34/34` tests OK) |
 
 ---
 

@@ -94,6 +94,16 @@ class PolicyAlignmentTests(unittest.IsolatedAsyncioTestCase):
         tx["status"] = TransactionStatus.WAYBILL_REGISTERED
         tx["waybill_no"] = "WB-001"
         self.assertTrue(self.policy.validate_purchase(tx, "buyer-1").approved)
+        for non_confirmable in (
+            TransactionStatus.COMPLETED,
+            TransactionStatus.CANCELLED,
+            TransactionStatus.PAYOUT_PROCESSING,
+            TransactionStatus.REFUND_PROCESSING,
+        ):
+            tx_terminal = {**tx, "status": non_confirmable, "waybill_no": "WB-001"}
+            rejected = self.policy.validate_purchase(tx_terminal, "buyer-1")
+            self.assertEqual(rejected.verdict, DecisionType.REJECT)
+            self.assertEqual(rejected.status_code, 409)
         tx["payment_held"] = True
         held = self.policy.validate_purchase(tx, "buyer-1")
         self.assertEqual(held.verdict, DecisionType.HOLD)
