@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { customerRequest, getCustomerSession, notifyCustomerSessionChanged, subscribeCustomerSessionChanges, type CustomerUser } from "../_lib/customer-api";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { PendingLabel } from "./customer-ui";
 import styles from "./service-shell.module.css";
 
 type IconName = "shield" | "arrow" | "check" | "package" | "wallet" | "truck" | "chevron" | "help" | "plus" | "clock" | "refresh" | "search" | "close" | "lock" | "link" | "back" | "sun" | "moon";
@@ -117,11 +118,11 @@ export function ServiceShell({ children, active }: { children: ReactNode; active
               <span className={styles.sun}><Icon name="sun" /></span><span className={styles.moon}><Icon name="moon" /></span>
             </Button>
             <div className={styles.mobileAccount}>
-              {user ? <><span>{user.name}님</span><Button variant="ghost" onClick={signOut} disabled={signingOut}>{signingOut ? "로그아웃 중" : "로그아웃"}</Button></> : <Link href="/account" className={buttonVariants({ variant: "outline" })} onClick={() => setMenuOpen(false)}>로그인 · 회원가입</Link>}
+              {user ? <><span>{user.name}님</span><Button variant="ghost" onClick={signOut} disabled={signingOut} aria-busy={signingOut}><PendingLabel pending={signingOut} idle="로그아웃">로그아웃 중</PendingLabel></Button></> : <Link href="/account" className={buttonVariants({ variant: "outline" })} onClick={() => setMenuOpen(false)}>로그인 · 회원가입</Link>}
             </div>
           </nav>
           <div className={styles.headerActions}>
-            {user ? <div className={styles.account}><span title={user.name}>{user.name}님</span><Button variant="ghost" onClick={signOut} disabled={signingOut}>{signingOut ? "로그아웃 중" : "로그아웃"}</Button></div> : <Link href="/account" className={`${buttonVariants({ variant: "ghost" })} ${styles.accountLink}`}>로그인</Link>}
+            {user ? <div className={styles.account}><span title={user.name}>{user.name}님</span><Button variant="ghost" onClick={signOut} disabled={signingOut} aria-busy={signingOut}><PendingLabel pending={signingOut} idle="로그아웃">로그아웃 중</PendingLabel></Button></div> : <Link href="/account" className={`${buttonVariants({ variant: "ghost" })} ${styles.accountLink}`}>로그인</Link>}
             <Link href="/transactions" className={buttonVariants({ variant: "outline" })} aria-current={active === "transactions" ? "page" : undefined}>내 거래</Link>
             <Button variant="ghost" size="icon" className={styles.menuButton} ref={menuButton} onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "메뉴 닫기" : "메뉴 열기"} aria-expanded={menuOpen} aria-controls="service-navigation">
               {menuOpen ? <Icon name="close" /> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>}

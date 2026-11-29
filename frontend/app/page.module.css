@@ -102,6 +102,7 @@
 }
 
 .journey {
+  animation: var(--motion-fade-name) var(--motion-panel) ease-out both;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -182,6 +183,7 @@
 
 .faqList summary svg {
   flex-shrink: 0;
+  transition: transform var(--motion-control) ease-out;
 }
 
 .faqList details[open] summary svg {
@@ -196,6 +198,10 @@
 
 .faqList details p {
   margin: 0 0 16px;
+}
+
+.faqList details[open] p {
+  animation: var(--motion-fade-name) var(--motion-panel) ease-out both;
 }
 
 @media (max-width: 700px) {

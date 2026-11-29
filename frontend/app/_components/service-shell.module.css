@@ -30,7 +30,7 @@
   .shell .menuButton { display: inline-flex; }
   .account, .shell .accountLink { display: none; }
   .nav { display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0; padding: 16px max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px)); max-height: calc(100svh - 88px - env(safe-area-inset-top, 0px)); overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--border); background: var(--background); }
-  .navOpen { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  .navOpen { display: flex; flex-direction: column; align-items: stretch; gap: 8px; animation: var(--motion-enter-name) var(--motion-panel) var(--motion-ease) both; }
   .nav > a { padding: 0 12px; }
   .themeButton { align-self: flex-start; }
   .mobileAccount { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }

@@ -57,7 +57,7 @@ export default function Home() {
               <Button type="button" variant={role === "seller" ? "secondary" : "ghost"} aria-pressed={role === "seller"} onClick={() => setRole("seller")}>판매할 때</Button>
             </div>
           </div>
-          <ol className={styles.journey} aria-label={`${role === "buyer" ? "구매자" : "판매자"} 이용 방법`}>
+          <ol className={styles.journey} key={role} aria-label={`${role === "buyer" ? "구매자" : "판매자"} 이용 방법`}>
             {journeys[role].map(([title, description], index) => (
               <li key={title}><span className={styles.stepNumber} aria-hidden="true">{index + 1}</span><div><h3>{title}</h3><p>{description}</p></div></li>
             ))}

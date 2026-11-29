@@ -4,15 +4,29 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Label } from "@/components/ui/label";
 import styles from "./customer-ui.module.css";
 
-export function Field({ id, label, hint, error, children }: {
-  id: string; label: string; hint?: string; error?: string; children: ReactNode;
+export function Field({ id, label, hint, error, reveal = false, children }: {
+  id: string; label: string; hint?: string; error?: string; reveal?: boolean; children: ReactNode;
 }) {
-  return <div className={styles.field}>
+  return <div className={`${styles.field} ${reveal ? styles.reveal : ""}`}>
     <Label htmlFor={id}>{label}</Label>
     {children}
     {hint && <p id={`${id}-hint`} className={styles.hint}>{hint}</p>}
     {error && <p id={`${id}-error`} className={styles.fieldError}>{error}</p>}
   </div>;
+}
+
+/** Both labels occupy the same cell so pending text never changes button width. */
+export function PendingLabel({ pending, idle, children }: {
+  pending: boolean; idle: string; children: string;
+}) {
+  return <span className={styles.actionLabel} data-pending={pending}>
+    <span aria-hidden={pending}>{idle}</span>
+    <span className={styles.pendingLabel} aria-hidden={!pending}><span className={styles.spinner} aria-hidden="true" />{children}</span>
+  </span>;
+}
+
+export function LoadingStatus({ children }: { children: ReactNode }) {
+  return <span className={styles.loading} role="status"><span className={styles.spinner} aria-hidden="true" />{children}</span>;
 }
 
 export function Notice({ tone = "info", children }: {

@@ -45,3 +45,15 @@ The history check creates ten additional isolated transactions to exercise a rea
 These extra checks are deliberately skipped in baseline mode because they describe the intended UX improvement, not all existing behavior. Neither mode proves physical thumb reach, safe-area behavior or iOS/Android virtual-keyboard behavior. Those require the real-device evidence described in `.omx/plans/test-spec-customer-design-refactor.md`.
 
 This harness has no fresh-clone/CI browser installation contract. Providing Playwright, Chrome and the isolated servers remains an explicit prerequisite.
+
+## Motion and stable interaction
+
+`customer-motion.cjs` complements the real API story with controlled browser responses. It intercepts **every** `/api/customer/*` request, rejects unexpected endpoints, and never writes to a backend. Run it against an existing local frontend with the same external Playwright/browser prerequisites:
+
+```sh
+PLAYWRIGHT_MODULE_PATH=/absolute/path/to/playwright \
+CUSTOMER_WEB_BASE_URL=http://127.0.0.1:3100 \
+node frontend/tests/customer-motion.cjs
+```
+
+Coverage includes rapid account-tab changes without remounting password inputs, stationary press targets, stable pending-button width and duplicate-submit rejection, mobile menu Escape/focus return, consent focus and return, actual response-driven status changes, no replay on same-state polls, normal-motion history restoration, and reduced-motion pending feedback. Held responses explicitly distinguish request acceptance from payout completion. These controlled responses supplement `customer-flow.cjs --ux`; they do not prove backend behavior or physical-device keyboard/safe-area behavior.

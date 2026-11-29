@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ServiceShell, Icon } from "../_components/service-shell";
-import { Field, Notice, PageHeading, Section, TaskActions } from "../_components/customer-ui";
+import { Field, Notice, PageHeading, Section, TaskActions, PendingLabel, LoadingStatus } from "../_components/customer-ui";
 import { CustomerApiError, customerRequest, getCustomerSession, transactionLabels, subscribeCustomerSessionChanges, type CustomerTransaction, type CustomerUser } from "../_lib/customer-api";
 import styles from "./transactions.module.css";
 
@@ -30,10 +30,20 @@ function nextStep(item: CustomerTransaction) {
   }
 }
 
-function Status({ item }: { item: CustomerTransaction }) {
-  return <span className={styles.status} data-state={item.status}>
-    <Icon name={item.status === "COMPLETED" ? "check" : item.status === "CANCELLED" ? "close" : "clock"} size={16} />
-    {transactionLabels[item.status] ?? item.status}
+function Status({ item, animate = false }: { item: CustomerTransaction; animate?: boolean }) {
+  const status = useRef<HTMLSpanElement>(null);
+  const previous = useRef({ id: item.id, value: item.status });
+  useLayoutEffect(() => {
+    if (!animate || !status.current) return;
+    status.current.dataset.changed = String(previous.current.id === item.id && previous.current.value !== item.status);
+    previous.current = { id: item.id, value: item.status };
+  }, [item.id, item.status, animate]);
+
+  return <span ref={status} className={styles.status} data-state={item.status} aria-live={animate ? "polite" : undefined} aria-atomic={animate ? true : undefined}>
+    <span className={styles.statusContent} key={item.status}>
+      <Icon name={item.status === "COMPLETED" ? "check" : item.status === "CANCELLED" ? "close" : "clock"} size={16} />
+      {transactionLabels[item.status] ?? item.status}
+    </span>
   </span>;
 }
 
@@ -254,7 +264,7 @@ function TransactionsWorkspace() {
     {offline && <Notice tone="error">연결이 끊겼습니다. 마지막 확인 내역은 최신 상태와 다를 수 있습니다. <Button variant="ghost" onClick={() => setRefresh(value => value + 1)}>다시 연결</Button></Notice>}
     {error && <Notice tone="error">{error}</Notice>}
     {notice && <Notice tone="success">{notice}</Notice>}
-    {loading ? <div className={styles.empty} role="status">로그인 정보와 거래를 확인하고 있습니다.</div> : !user ? <>
+    {loading ? <div className={styles.empty}><LoadingStatus>로그인 정보와 거래를 확인하고 있습니다.</LoadingStatus></div> : !user ? <>
       <PageHeading title="내 거래" />
       <div className={styles.empty}><h2>로그인하고 내 거래를 확인하세요</h2><p>참여한 거래의 진행 상황과 대금 처리 내역을 확인할 수 있습니다.</p><Link className={buttonVariants({ size: "lg" })} href="/account?next=%2Ftransactions">로그인 / 회원가입</Link></div>
     </> : create ? <>
@@ -264,22 +274,22 @@ function TransactionsWorkspace() {
         <Field id="description" label="상품 설명 (선택)"><textarea id="description" name="description" maxLength={2000} rows={4} placeholder="상품 상태와 합의한 내용" /></Field>
         <Field id="amount" label="거래 금액 (원)" hint="1,000원 이상 100,000,000원 이하로 입력하세요."><Input id="amount" name="amount" type="number" inputMode="numeric" required min={1000} max={100000000} step={1} placeholder="1000" aria-describedby="amount-hint" /></Field>
         <p className={styles.testNote}>거래를 등록하면 구매자 한 명을 초대할 수 있습니다. 은행·택배는 테스트 연동이며 실제 돈은 이동하지 않습니다.</p>
-        <Button type="submit" size="lg" disabled={busy} aria-busy={busy}>{busy ? "등록 중…" : "거래 등록하기"}</Button>
+        <Button type="submit" size="lg" disabled={busy} aria-busy={busy}><PendingLabel pending={busy} idle="거래 등록하기">등록 중…</PendingLabel></Button>
       </form>
     </> : selected ? transaction ? <>
       <section aria-label="거래 상세" className={styles.detail}>
-        <div className={styles.summary}>
+        <div className={styles.summary} key={transaction.id}>
           <p className={styles.role}>{transaction.role === "seller" ? "판매하는 거래" : "구매하는 거래"}</p>
           <h1 ref={detailHeading} tabIndex={-1}>{transaction.title}</h1>
           <p className={styles.largeAmount}>{won(transaction.amount)}</p>
-          <Status item={transaction} />
+          <Status item={transaction} animate />
           <p className={styles.nextStep}>{nextStep(transaction)}</p>
         </div>
         {confirmation ? <div className={styles.confirmPanel} ref={consent} role="region" aria-labelledby="action-consent" tabIndex={-1}>
           <h2 id="action-consent">{confirmation === "confirm" ? "상품을 확인하셨나요?" : "거래를 취소할까요?"}</h2>
           <p>{confirmation === "confirm" ? "구매확정하면 판매자에게 대금 지급을 요청합니다. 확정 후에는 이 화면에서 취소·환불할 수 없습니다." : "발송 전 거래를 취소합니다. 입금된 대금이 있으면 테스트 은행을 통해 구매자에게 환불합니다."}</p>
           <div className={styles.consentActions}>
-            <Button size="lg" disabled={busy || offline} aria-busy={busy} onClick={() => action(confirmation === "confirm" ? "confirm" : "cancel")}>{busy ? "처리 중…" : confirmation === "confirm" ? "확인했으며 구매확정합니다" : "거래 취소에 동의합니다"}</Button>
+            <Button size="lg" disabled={busy || offline} aria-busy={busy} onClick={() => action(confirmation === "confirm" ? "confirm" : "cancel")}><PendingLabel pending={busy} idle={confirmation === "confirm" ? "확인했으며 구매확정합니다" : "거래 취소에 동의합니다"}>처리 중…</PendingLabel></Button>
             <Button variant="outline" disabled={busy} onClick={closeEditor}>돌아가기</Button>
           </div>
         </div> : waybillEditor ? <Section title="운송장 등록">
@@ -287,7 +297,7 @@ function TransactionsWorkspace() {
           <form className={styles.customerForm} onSubmit={waybill}>
             <Field id="carrier" label="택배사"><select id="carrier" name="carrier">{["CJ대한통운", "우체국택배", "한진택배", "롯데택배"].map(value => <option key={value}>{value}</option>)}</select></Field>
             <Field id="waybill_no" label="운송장 번호" hint="8~20자리 숫자를 입력하세요."><Input id="waybill_no" name="waybill_no" inputMode="numeric" required pattern="[0-9]{8,20}" minLength={8} maxLength={20} placeholder="운송장 번호" aria-describedby="waybill_no-hint" autoFocus /></Field>
-            <Button type="submit" size="lg" disabled={busy || offline} aria-busy={busy}>{busy ? "등록 중…" : "운송장 등록하기"}</Button>
+            <Button type="submit" size="lg" disabled={busy || offline} aria-busy={busy}><PendingLabel pending={busy} idle="운송장 등록하기">등록 중…</PendingLabel></Button>
             <Button variant="ghost" type="button" disabled={busy} onClick={closeEditor}>돌아가기</Button>
           </form>
         </Section> : null}
@@ -313,7 +323,7 @@ function TransactionsWorkspace() {
           else if (can("test_deposit")) action("test-deposit");
           else if (can("register_waybill")) setWaybillEditor(true);
           else if (can("confirm_purchase")) setConfirmation("confirm");
-        }}>{busy ? "처리 중…" : can("share_invite") ? "초대 링크 복사" : can("test_deposit") ? "테스트 입금하기" : can("register_waybill") ? "운송장 등록" : "구매확정하기"}</Button>
+        }}><PendingLabel pending={busy} idle={can("share_invite") ? "초대 링크 복사" : can("test_deposit") ? "테스트 입금하기" : can("register_waybill") ? "운송장 등록" : "구매확정하기"}>처리 중…</PendingLabel></Button>
       </TaskActions>}
     </> : <div className={styles.empty}><h1>거래를 찾을 수 없습니다</h1><p>접근할 수 있는 거래인지 확인하거나 목록에서 다시 선택해 주세요.</p><Button variant="outline" onClick={backToList}>거래 목록으로</Button></div> : <>
       <PageHeading title="내 거래" description={`진행 중 ${items.filter(item => !completed(item)).length}건 · 완료 ${items.filter(completed).length}건`}>
@@ -339,5 +349,5 @@ function TransactionsWorkspace() {
 }
 
 export default function TransactionsPage() {
-  return <Suspense fallback={<ServiceShell active="transactions"><main id="main-content" className={styles.main}><p role="status">거래 화면을 준비하고 있습니다.</p></main></ServiceShell>}><TransactionsWorkspace /></Suspense>;
+  return <Suspense fallback={<ServiceShell active="transactions"><main id="main-content" className={styles.main}><LoadingStatus>거래 화면을 준비하고 있습니다.</LoadingStatus></main></ServiceShell>}><TransactionsWorkspace /></Suspense>;
 }

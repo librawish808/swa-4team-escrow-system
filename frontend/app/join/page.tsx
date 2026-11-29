@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ServiceShell } from "../_components/service-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field, Notice, PageHeading } from "../_components/customer-ui";
+import { Field, Notice, PageHeading, PendingLabel, LoadingStatus } from "../_components/customer-ui";
 import { customerRequest, getCustomerSession, transactionLabels, subscribeCustomerSessionChanges, type CustomerUser, type CustomerTransaction } from "../_lib/customer-api";
 import styles from "../transactions/transactions.module.css";
 type Preview = {
@@ -91,7 +91,7 @@ export default function JoinPage() {
   <ServiceShell>
    <main className={`${styles.main} ${styles.narrow}`} id="main-content">
     <PageHeading title="안전거래 초대" description="상품과 금액을 확인한 뒤 배송받을 정보를 입력해 주세요." />
-    {!loaded && <p role="status">초대를 확인하고 있습니다…</p>}
+    {!loaded && <LoadingStatus>초대를 확인하고 있습니다…</LoadingStatus>}
     {error && <Notice tone="error"><p id="join-error">{error}</p>{!preview && <Button type="button" variant="outline" onClick={() => setRetry(value => value + 1)}>다시 확인</Button>}</Notice>}
     {preview && <>
      <section className={styles.accountCard} aria-label="초대받은 거래 내용">
@@ -109,7 +109,7 @@ export default function JoinPage() {
        <Field id="join-postal-code" label="우편번호" hint="숫자 5자리"><Input id="join-postal-code" name="postal_code" inputMode="numeric" autoComplete="shipping postal-code" required pattern="[0-9]{5}" maxLength={5} aria-describedby="join-postal-code-hint" /></Field>
        <Field id="join-address" label="주소"><Input id="join-address" name="address" autoComplete="shipping address-line1" required minLength={5} maxLength={200} /></Field>
        <Field id="join-address-detail" label="상세 주소 (선택)"><Input id="join-address-detail" name="address_detail" autoComplete="shipping address-line2" maxLength={200} /></Field>
-       <Button type="submit" size="lg" disabled={busy}>{busy ? "참여 중…" : "거래 참여하기"}</Button>
+       <Button type="submit" size="lg" disabled={busy} aria-busy={busy}><PendingLabel pending={busy} idle="거래 참여하기">참여 중…</PendingLabel></Button>
       </form>}
      <p className={styles.testNote}>은행·택배는 테스트 연결입니다. 실제 돈은 이동하지 않습니다.</p>
     </>}

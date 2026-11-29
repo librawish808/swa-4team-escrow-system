@@ -22,6 +22,18 @@
   --destructive: #FFA89F;
   --success: #BED8B8;
   --warning: #E9C781;
+  --motion-press: 100ms;
+  --motion-control: 140ms;
+  --motion-field: 120ms;
+  --motion-panel: 180ms;
+  --motion-state: 200ms;
+  --motion-enter: 220ms;
+  --motion-check: 240ms;
+  --motion-ease: cubic-bezier(.2, .7, .2, 1);
+  --motion-fade-name: customer-fade;
+  --motion-enter-name: customer-enter;
+  --motion-check-name: customer-check;
+  --motion-spin-name: customer-spin;
   /* Compatibility aliases for the customer page modules. */
   --svc-bg: var(--background);
   --svc-surface: var(--surface);
@@ -85,6 +97,29 @@
 }
 .customer-scope a[data-slot="button"] { display: inline-flex; }
 .customer-scope button:disabled, .customer-scope input:disabled { opacity: .55; }
+.customer-scope [data-slot="button"] {
+  transition-property: background-color, color, border-color, opacity;
+  transition-duration: var(--motion-control), var(--motion-control), var(--motion-control), var(--motion-press);
+  transition-timing-function: ease-out;
+}
+.customer-scope :is([data-slot="input"], textarea, select) {
+  transition: border-color var(--motion-field) ease-out;
+}
+@keyframes customer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes customer-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes customer-check {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes customer-spin {
+  to { transform: rotate(360deg); }
+}
 @media (prefers-reduced-motion: reduce) {
   .customer-scope *, .customer-scope *::before, .customer-scope *::after {
     transition: none !important; animation: none !important; scroll-behavior: auto !important;

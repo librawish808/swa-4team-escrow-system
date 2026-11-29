@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ServiceShell } from "../_components/service-shell";
-import { Field, Notice, PageHeading } from "../_components/customer-ui";
+import { Field, Notice, PageHeading, PendingLabel } from "../_components/customer-ui";
 import { customerRequest, getCustomerSession, notifyCustomerSessionChanged, safeCustomerNext, type CustomerSession } from "../_lib/customer-api";
 import styles from "../transactions/transactions.module.css";
 
@@ -61,7 +61,7 @@ export default function AccountPage() {
         </div>
         <form className={styles.customerForm} onSubmit={submit} aria-busy={busy} aria-describedby={error ? "account-error" : undefined}>
           {mode === "signup" && (
-            <Field id="account-name" label="이름">
+            <Field id="account-name" label="이름" reveal>
               <Input id="account-name" name="name" required minLength={2} maxLength={40} autoComplete="name" />
             </Field>
           )}
@@ -72,7 +72,7 @@ export default function AccountPage() {
             <Input id="account-password" name="password" type="password" required minLength={mode === "signup" ? 10 : 1} maxLength={128} autoComplete={mode === "signup" ? "new-password" : "current-password"} aria-describedby={mode === "signup" ? "account-password-hint" : undefined} />
           </Field>
           {error && <Notice tone="error"><p id="account-error">{error}</p></Notice>}
-          <Button type="submit" size="lg" disabled={busy}>{busy ? "확인 중…" : mode === "signup" ? "회원가입하고 시작하기" : "로그인"}</Button>
+          <Button type="submit" size="lg" disabled={busy} aria-busy={busy}><PendingLabel pending={busy} idle={mode === "signup" ? "회원가입하고 시작하기" : "로그인"}>확인 중…</PendingLabel></Button>
         </form>
         <p className={styles.testNote}>회원·거래 정보는 저장됩니다. 은행·택배는 테스트 연결이며 실제 결제와 송금은 발생하지 않습니다.</p>
       </main>
