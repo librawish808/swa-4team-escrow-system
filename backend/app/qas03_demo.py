@@ -141,12 +141,11 @@ class DemoRuntime:
         self.lock = threading.RLock()
         self.benchmark_lock = threading.Lock()
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        self.system = self._boot()
-        self.system.repository.clear()  # Mock 은행이 새로 시작되므로 거래 DB도 비움
-        self.system.guard.clear()
+        # Mock 은행이 새로 시작되므로 거래 DB도 비운 뒤 복구 작업을 시작한다
+        self.system = self._boot(clear=True)
 
     # ---------- 내부 ----------
-    def _boot(self) -> EscrowSystem:
+    def _boot(self, clear: bool) -> EscrowSystem:
         system = build_system(
             db_path=self.db_path,
             bank_server=self.bank,
@@ -154,6 +153,11 @@ class DemoRuntime:
             timeout_millis=self.timeout_millis,
             job_interval_seconds=self.job_interval_seconds,
         )
+        if clear:
+            # 복구 작업 시작 전에 비운다. 먼저 시작하면 이전 DB의 처리 중 거래를
+            # 새 Mock 은행으로 보낼 수 있다.
+            system.repository.clear()
+            system.guard.clear()
         system.job.on_report = self._on_job_report
         system.job.start()  # 시작 직후 1회 실행 후 주기 실행
         return system
@@ -223,7 +227,7 @@ class DemoRuntime:
             self._event(f"서버 비정상 종료 ({where}) · 거래 {transaction_id[:8]}", "error", transaction_id)
             self.system.shutdown()
             self.restarts += 1
-            self.system = self._boot()
+            self.system = self._boot(clear=False)  # 재시작: DB는 유지
             self._event("서버 재시작 · DB에 남은 처리 중 거래를 복구 작업이 즉시 확인", "info")
 
     def run_recovery_now(self) -> dict:
@@ -237,9 +241,7 @@ class DemoRuntime:
             self.system.shutdown()
             self.bank = MockBankServer()
             self.courier = MockCourierServer()
-            self.system = self._boot()
-            self.system.repository.clear()
-            self.system.guard.clear()
+            self.system = self._boot(clear=True)
             self.events.clear()
             self.restarts = 0
             self._event("데모 초기화", "info")
@@ -274,8 +276,10 @@ class DemoRuntime:
                 "payout_key": tx.payout_request_key,
                 "refund_key": tx.refund_request_key,
                 "bank_executed": len(done),
-                "can_confirm": tx.status == S.WAYBILL_REGISTERED,
-                "can_cancel": tx.status == S.DEPOSIT_CONFIRMED,
+                # 처리 중에도 다시 누를 수 있게 둔다 → 중복 요청 차단을 화면에서 확인
+                "can_confirm": tx.status in (S.WAYBILL_REGISTERED, S.PAYOUT_PROCESSING),
+                "can_cancel": tx.status in (S.DEPOSIT_CONFIRMED, S.REFUND_PROCESSING),
+                "can_crash": tx.status in (S.WAYBILL_REGISTERED, S.DEPOSIT_CONFIRMED),
                 "processing": tx.status in (S.PAYOUT_PROCESSING, S.REFUND_PROCESSING),
             })
         return {

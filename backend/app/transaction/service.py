@@ -5,12 +5,14 @@
 2. 은행 결과가 SUCCEEDED일 때만 완료 상태로 바꾼다. UNKNOWN이면 처리 중 상태를 유지한다.
 3. 외부 장애는 예외가 아니라 결과 코드로 돌려준다. 다른 기능은 계속 동작한다.
 4. 처리 중 거래는 recover_processing_transactions()로 은행 결과와 맞춘다.
+5. 중복 방지 점유(RequestGuard)와 처리 중 상태는 한 트랜잭션으로 저장한다.
+6. 저장 충돌이 나면 최신 거래를 다시 읽고, 이미 확정됐으면 그 결과를 돌려준다.
 """
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from ..external.ports import BankPort, DeliveryPort
 from ..external.results import LookupStatus, TransferResult, TransferStatus
@@ -113,10 +115,9 @@ class TransactionService:
         decision = self.policy.validate_purchase(tx, buyer_id)
         if not decision.allowed:
             return self._result(tx, "REJECTED", decision.reason)
-        if not self.guard.claim_once(tx.id, PAYOUT):
-            return self._result(tx, "DUPLICATE_REQUEST", "이미 지급을 요청한 거래입니다")
-        tx.start_payout()
-        self.repo.save(tx)  # 외부 호출 전 상태 저장
+        rejected = self._start_transfer(tx, PAYOUT)  # 점유 + 처리 중 상태를 외부 호출 전에 함께 저장
+        if rejected:
+            return rejected
         result = self.bank.request_payout(tx.id, tx.payout_request_key)
         return self._apply_transfer_result(tx, result)
 
@@ -129,10 +130,9 @@ class TransactionService:
             tx.cancel_before_deposit()
             self.repo.save(tx)
             return self._result(tx, "CANCELLED", "입금 전 취소 (환불 없음)")
-        if not self.guard.claim_once(tx.id, REFUND):
-            return self._result(tx, "DUPLICATE_REQUEST", "이미 환불을 요청한 거래입니다")
-        tx.start_refund()
-        self.repo.save(tx)  # 외부 호출 전 상태 저장
+        rejected = self._start_transfer(tx, REFUND)  # 점유 + 처리 중 상태를 외부 호출 전에 함께 저장
+        if rejected:
+            return rejected
         result = self.bank.request_refund(tx.id, tx.refund_request_key)
         return self._apply_transfer_result(tx, result)
 
@@ -177,21 +177,64 @@ class TransactionService:
         return report
 
     # ---------------- 내부 ----------------
-    def _apply_transfer_result(self, tx: Transaction, result: TransferResult) -> ServiceResult:
-        if result.status == TransferStatus.SUCCEEDED:
-            if tx.status == S.PAYOUT_PROCESSING:
-                tx.complete_payout()
+    def _start_transfer(self, tx: Transaction, kind: str) -> Optional[ServiceResult]:
+        """중복 방지 점유와 처리 중 상태를 한 트랜잭션으로 저장한다.
+
+        둘 중 하나만 커밋된 채 서버가 죽으면, 재요청은 중복으로 막히고 복구 대상에서도 빠진다.
+        그래서 함께 커밋하고, 서버가 중간에 죽으면 둘 다 남지 않게 한다.
+        진행할 수 없으면 돌려줄 결과를, 진행해도 되면 None을 반환한다.
+        """
+        label = "지급" if kind == PAYOUT else "환불"
+        try:
+            with self.repo.atomic():
+                if not self.guard.claim_once(tx.id, kind):
+                    return self._result(self._load(tx.id), "DUPLICATE_REQUEST", f"이미 {label}을 요청한 거래입니다")
+                if kind == PAYOUT:
+                    tx.start_payout()
+                else:
+                    tx.start_refund()
                 self.repo.save(tx)
-                return self._result(tx, "COMPLETED")
-            tx.complete_cancellation()
-            self.repo.save(tx)
-            return self._result(tx, "CANCELLED", "환불 완료")
+        except ConcurrentModificationError:
+            # 다른 요청이 먼저 상태를 바꿈 → 점유 기록도 함께 롤백됨
+            return self._result(self._load(tx.id), "DUPLICATE_REQUEST", f"다른 요청이 먼저 {label}을 시작했습니다")
+        return None
+
+    def _apply_transfer_result(self, tx: Transaction, result: TransferResult) -> ServiceResult:
+        is_payout = tx.status == S.PAYOUT_PROCESSING
+        if result.status == TransferStatus.SUCCEEDED:
+            for _ in range(3):
+                try:
+                    if tx.status == S.PAYOUT_PROCESSING:
+                        tx.complete_payout()
+                    elif tx.status == S.REFUND_PROCESSING:
+                        tx.complete_cancellation()
+                    else:
+                        return self._reconcile(tx.id, is_payout)
+                    self.repo.save(tx)
+                    return self._done(tx, is_payout)
+                except ConcurrentModificationError:
+                    # 복구 작업 등이 먼저 저장함 → 최신 거래로 다시 판단
+                    tx = self._load(tx.id)
+            return self._reconcile(tx.id, is_payout)
         if result.status == TransferStatus.FAILED:
             # 거절 후속 처리는 C 정책 결정 대기 → 일단 처리 중 상태 유지
             log.error("transfer rejected: %s", result.request_key)
             return self._result(tx, "TRANSFER_FAILED", "은행이 이체를 거절했습니다. 관리자 확인 필요")
-        # UNKNOWN (또는 재요청 후에도 NOT_FOUND): 완료로 표시하지 않음
-        return self._result(tx, "PROCESSING", "은행 처리 결과 확인 중입니다")
+        # UNKNOWN (또는 재요청 후에도 NOT_FOUND): 완료로 표시하지 않음.
+        # 그사이 복구 작업이 확정했을 수 있으므로 최신 상태로 응답한다.
+        return self._reconcile(tx.id, is_payout)
+
+    def _reconcile(self, transaction_id: str, is_payout: bool) -> ServiceResult:
+        """최신 거래를 읽어, 같은 지급·환불이 이미 확정됐으면 그 결과를 돌려준다."""
+        latest = self._load(transaction_id)
+        if latest.status == (S.COMPLETED if is_payout else S.CANCELLED):
+            return self._done(latest, is_payout, "이미 확정된 거래입니다")
+        return self._result(latest, "PROCESSING", "은행 처리 결과 확인 중입니다")
+
+    def _done(self, tx: Transaction, is_payout: bool, message: str = "") -> ServiceResult:
+        if is_payout:
+            return self._result(tx, "COMPLETED", message)
+        return self._result(tx, "CANCELLED", message or "환불 완료")
 
     def _load(self, transaction_id: str) -> Transaction:
         tx = self.repo.find_by_id(transaction_id)

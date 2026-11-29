@@ -59,6 +59,8 @@ class Qas03ApiTest(unittest.TestCase):
 
         r = self.client.post(f"/api/qas-03/transactions/{tx_id}/confirm-purchase").json()
         self.assertEqual((r["code"], r["status"]), ("PROCESSING", "PAYOUT_PROCESSING"))
+        self.assertTrue(self.tx(tx_id)["can_confirm"])  # 처리 중에도 재요청 버튼 활성
+        self.assertFalse(self.tx(tx_id)["can_crash"])
         again = self.client.post(f"/api/qas-03/transactions/{tx_id}/confirm-purchase").json()
         self.assertEqual(again["code"], "DUPLICATE_REQUEST")
 
@@ -90,6 +92,33 @@ class Qas03ApiTest(unittest.TestCase):
         self.assertTrue(result["passed"], result)
         self.assertEqual(result["duplicate_payouts"], 0)
 
+
+
+class DemoBootOrderTest(unittest.TestCase):
+    """이전 DB에 처리 중 거래가 남아 있어도 비운 뒤에 복구 작업이 시작돼야 한다."""
+
+    def test_leftover_processing_transaction_is_not_sent_to_new_bank(self):
+        from app.bootstrap import build_system
+        from app.external.mock_bank import BankFault, MockBankServer
+        from app.qas03_demo import DemoRuntime, prepare_transaction
+
+        fd, db = tempfile.mkstemp(suffix=".sqlite3")
+        os.close(fd)
+        old_bank = MockBankServer()
+        old = build_system(db_path=db, bank_server=old_bank, timeout_millis=50)
+        tx = prepare_transaction(old)
+        old_bank.set_fault(BankFault.DOWN)
+        old.service.confirm_purchase(tx.id, "buyer-demo")  # PAYOUT_PROCESSING으로 남김
+        old.shutdown()
+
+        rt = DemoRuntime(db, timeout_millis=50, job_interval_seconds=0.05)
+        try:
+            time.sleep(0.3)  # 복구 작업이 여러 번 돌 시간
+            self.assertEqual(rt.bank.submit_attempts, {})  # 새 은행으로 간 이체 요청 없음
+            self.assertEqual(rt.state()["transactions"], [])
+        finally:
+            rt.system.shutdown()
+            os.remove(db)
 
 if __name__ == "__main__":
     unittest.main()

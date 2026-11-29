@@ -48,7 +48,7 @@ def build_system(
     bank = bank_port or BankAdapter(BankApiClient(bank_server, timeout_millis), lookup_attempts=lookup_attempts)
     delivery = DeliveryAdapter(DeliveryApiClient(courier_server, timeout_millis), lookup_attempts=lookup_attempts)
     repo = SqliteTransactionRepository(db_path)
-    guard = SqliteRequestGuard(db_path)
+    guard = SqliteRequestGuard(repo)  # 같은 DB 연결·트랜잭션 사용
     service = TransactionService(repo, SimpleTransactionPolicy(), guard, bank, delivery)
     job = ExpirationJob(service, job_interval_seconds)
     return EscrowSystem(service, job, repo, guard, bank_server, courier_server)

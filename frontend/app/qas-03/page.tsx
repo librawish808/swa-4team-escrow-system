@@ -8,7 +8,7 @@ type Fault = "NONE" | "DOWN" | "SERVER_ERROR" | "RESPONSE_LOST";
 type Transaction = {
   id: string; amount: number; status: string; buyer_view: string; seller_view: string; version: number;
   payout_key: string; refund_key: string; bank_executed: number;
-  can_confirm: boolean; can_cancel: boolean; processing: boolean;
+  can_confirm: boolean; can_cancel: boolean; can_crash: boolean; processing: boolean;
 };
 type Report = { checked: number; completed: number; resent: number; still_processing: number; failed: number; skipped: number };
 type State = {
@@ -116,7 +116,8 @@ export default function Qas03Page() {
 
   const transfersOfTx = state?.transfers.filter((t) => t.transaction_id === transaction?.id) ?? [];
   const faultInfo = FAULTS.find((f) => f.value === fault) ?? FAULTS[0];
-  const canCrash = !!transaction && (transaction.can_confirm || transaction.can_cancel);
+  const canCrash = !!transaction?.can_crash;
+  const retrying = transaction?.processing ?? false;
   const disabled = !!busy || !connected;
 
   return (
@@ -163,9 +164,10 @@ export default function Qas03Page() {
             <div className={cx("panel-heading")}><h3>거래 조작</h3>{transaction && <span className={cx("pill", "neutral")}>거래 {transaction.id.slice(0, 8)}</span>}</div>
             {transaction ? <>
               <div className={cx("action-row")}>
-                <button className={cx("button", "primary")} disabled={disabled || !transaction.can_confirm} onClick={() => void transfer("confirm-purchase")}>{busy === "confirm-purchase" ? "은행 응답 대기 중…" : "구매확정 (판매자 지급)"}</button>
-                <button className={cx("button", "secondary")} disabled={disabled || !transaction.can_cancel} onClick={() => void transfer("cancel")}>{busy === "cancel" ? "은행 응답 대기 중…" : "거래 취소 (환불)"}</button>
+                <button className={cx("button", "primary")} disabled={disabled || !transaction.can_confirm} onClick={() => void transfer("confirm-purchase")}>{busy === "confirm-purchase" ? "은행 응답 대기 중…" : retrying && transaction.status === "PAYOUT_PROCESSING" ? "구매확정 다시 요청" : "구매확정 (판매자 지급)"}</button>
+                <button className={cx("button", "secondary")} disabled={disabled || !transaction.can_cancel} onClick={() => void transfer("cancel")}>{busy === "cancel" ? "은행 응답 대기 중…" : retrying && transaction.status === "REFUND_PROCESSING" ? "취소 다시 요청" : "거래 취소 (환불)"}</button>
               </div>
+              {retrying && <p className={cx("muted", "retry-hint")}>처리 중인 거래입니다. 다시 요청해도 은행에 새 이체를 보내지 않고 중복 요청으로 차단합니다.</p>}
               {lastResult && <div className={cx("result-box")} role="status">
                 <span className={cx("pill", lastResult.code === "COMPLETED" || lastResult.code === "CANCELLED" ? "success" : "warn")}>{CODE_LABEL[lastResult.code] ?? lastResult.code}</span>
                 <span>{lastResult.action} 응답 <strong>{ms(lastResult.elapsed_ms)}</strong> <small>(기준 10초 이내)</small></span>

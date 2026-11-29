@@ -14,6 +14,7 @@ from app.bootstrap import build_system
 from app.external.bank_adapter import BankAdapter
 from app.external.bank_client import BankApiClient
 from app.external.mock_bank import BankFault, MockBankServer
+from app.external.ports import BankPort
 from app.transaction.models import TransactionStatus as S
 
 from tests.helpers import AMOUNT, BUYER, SELLER, CrashingBankPort, SimulatedCrash, make_tx
@@ -225,6 +226,120 @@ class InternalCrashRecoveryTest(unittest.TestCase):
             self.assertEqual(second.repository.find_by_id(tx_id).status, S.COMPLETED)
         finally:
             second.shutdown()
+
+
+class RaceBankPort(BankPort):
+    """은행 호출이 끝나 응답을 돌려주기 직전에 다른 작업(복구 작업)을 끼워 넣는다."""
+
+    def __init__(self, inner, before_return=None):
+        self.inner = inner
+        self.before_return = before_return
+
+    def check_deposit(self, transaction_id):
+        return self.inner.check_deposit(transaction_id)
+
+    def get_transfer_result(self, request_key):
+        return self.inner.get_transfer_result(request_key)
+
+    def _race(self, result):
+        if self.before_return:
+            hook, self.before_return = self.before_return, None
+            hook()
+        return result
+
+    def request_payout(self, transaction_id, request_key):
+        return self._race(self.inner.request_payout(transaction_id, request_key))
+
+    def request_refund(self, transaction_id, request_key):
+        return self._race(self.inner.request_refund(transaction_id, request_key))
+
+
+class ReviewRegressionTest(unittest.TestCase):
+    """PR #3 리뷰에서 지적된 상황 재현."""
+
+    def setUp(self):
+        self.bank = MockBankServer()
+        self.race = RaceBankPort(BankAdapter(BankApiClient(self.bank, TIMEOUT_MS)))
+        self.sys = new_system(bank_server=self.bank, bank_port=self.race)
+
+    def tearDown(self):
+        self.sys.shutdown()
+
+    def test_recovery_finishes_first_then_request_save_conflict_returns_completed(self):
+        # 은행 SUCCEEDED 응답이 돌아오기 직전, 복구 작업이 먼저 같은 거래를 COMPLETED로 저장
+        tx = make_tx(self.sys)
+        self.race.before_return = self.sys.job.run
+        r = self.sys.service.confirm_purchase(tx.id, BUYER)  # 예전 버전으로 저장 → 충돌
+        self.assertEqual((r.code, r.status), ("COMPLETED", S.COMPLETED))
+        self.assertEqual(len(self.bank.executed_transfers(tx.id)), 1)
+
+    def test_recovery_finishes_first_while_request_got_unknown(self):
+        tx = make_tx(self.sys)
+        self.bank.set_fault(BankFault.RESPONSE_LOST)
+
+        def bank_recovers_and_job_runs():
+            self.bank.set_fault(BankFault.NONE)
+            self.sys.job.run()
+
+        self.race.before_return = bank_recovers_and_job_runs
+        r = self.sys.service.confirm_purchase(tx.id, BUYER)
+        self.assertEqual((r.code, r.status), ("COMPLETED", S.COMPLETED))  # 최신 상태로 응답
+
+    def test_refund_save_conflict_returns_cancelled(self):
+        tx = make_tx(self.sys, until="DEPOSIT_CONFIRMED")
+        self.race.before_return = self.sys.job.run
+        r = self.sys.service.cancel_transaction(tx.id, BUYER)
+        self.assertEqual((r.code, r.status), ("CANCELLED", S.CANCELLED))
+        self.assertEqual(len(self.bank.executed_transfers(tx.id, "REFUND")), 1)
+
+
+class ClaimAtomicityTest(unittest.TestCase):
+    """점유 기록만 남고 상태는 저장되지 않은 채 서버가 죽는 경우."""
+
+    def setUp(self):
+        fd, self.db = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        self.bank = MockBankServer()
+
+    def tearDown(self):
+        os.remove(self.db)
+
+    def test_crash_between_claim_and_state_save_allows_retry_after_restart(self):
+        first = new_system(db_path=self.db, bank_server=self.bank)
+        tx = make_tx(first)
+
+        def crash(_tx):
+            raise SimulatedCrash()  # 점유 INSERT 후, 상태 UPDATE 커밋 전에 프로세스 종료
+
+        first.repository.save = crash
+        with self.assertRaises(SimulatedCrash):
+            first.service.confirm_purchase(tx.id, BUYER)
+        first.repository.save = type(first.repository).save.__get__(first.repository)
+        first.shutdown()
+
+        second = new_system(db_path=self.db, bank_server=self.bank)
+        try:
+            self.assertEqual(second.repository.find_by_id(tx.id).status, S.WAYBILL_REGISTERED)
+            claims = second.repository.connection.execute("SELECT COUNT(*) FROM operation_claims").fetchone()[0]
+            self.assertEqual(claims, 0)  # 점유 기록도 함께 롤백됨
+            r = second.service.confirm_purchase(tx.id, BUYER)  # 재요청이 중복으로 막히지 않음
+            self.assertEqual((r.code, r.status), ("COMPLETED", S.COMPLETED))
+            self.assertEqual(len(self.bank.executed_transfers(tx.id)), 1)
+        finally:
+            second.shutdown()
+
+    def test_claim_and_processing_state_are_committed_together(self):
+        sys_ = new_system(db_path=self.db, bank_server=self.bank)
+        try:
+            tx = make_tx(sys_)
+            self.bank.set_fault(BankFault.DOWN)
+            sys_.service.confirm_purchase(tx.id, BUYER)
+            conn = sys_.repository.connection
+            claims = conn.execute("SELECT COUNT(*) FROM operation_claims WHERE transaction_id=?", (tx.id,)).fetchone()[0]
+            self.assertEqual(claims, 1)
+            self.assertEqual(sys_.repository.find_by_id(tx.id).status, S.PAYOUT_PROCESSING)
+        finally:
+            sys_.shutdown()
 
 
 if __name__ == "__main__":

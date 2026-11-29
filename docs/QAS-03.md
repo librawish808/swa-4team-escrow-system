@@ -32,6 +32,7 @@ npm run dev
 2. **외부 장애 (AV-01)**: 은행 상태를 `응답 유실`로 바꾸고 **구매확정**을 누른다.
    - 약 3초(타임아웃) 뒤 `처리 중 유지`로 응답한다. 화면은 '지급 확인 중'이고 완료로 표시하지 않는다.
    - 은행 이체 기록에는 실제 지급 1건이 보인다. 은행은 처리했지만 우리 시스템은 결과를 모르는 상황이다.
+   - 처리 중 상태에서 **구매확정 다시 요청**을 누르면 은행에 새 이체를 보내지 않고 `중복 요청 차단`으로 응답한다.
    - 장애 중에도 거래 생성·조회는 정상이다.
 3. 은행을 `정상`으로 바꾸면 **복구 작업이 2초 안에** 같은 requestKey로 결과를 조회해 '거래 완료'로 확정한다. 은행 지급은 1건 그대로다.
    - `연결 실패`·`5xx`는 은행이 요청을 받지 못한 경우다. 복구 작업이 '기록 없음'을 확인하고 같은 requestKey로 다시 요청한다.
@@ -65,7 +66,8 @@ cd backend
 | Retry (조회 전용) | `BankAdapter._lookup`, `DeliveryAdapter` | 입금·결과·배송 조회만 재시도. 지급·환불 요청은 재시도하지 않음 |
 | 외부 호출 전 상태 저장 | `transaction/service.py` | `start_payout()` → `save()` → `request_payout()` 순서 |
 | 멱등키 (requestKey) | `Transaction.payout_request_key` | `PAYOUT-{거래ID}`. Mock 은행은 같은 키를 한 번만 처리 |
-| 중복 요청 방지 | `policy/request_guard.py` | 점유 기록을 DB에 저장해 재시작 후에도 유지 |
+| 중복 요청 방지 | `policy/request_guard.py`, `TransactionService._start_transfer` | 점유 기록과 처리 중 상태를 **한 트랜잭션**으로 저장. 재시작 후에도 유지되고, 중간에 서버가 죽으면 둘 다 남지 않아 재요청 가능 |
+| 저장 충돌 시 재판단 | `TransactionService._apply_transfer_result`, `_reconcile` | 복구 작업이 먼저 확정해 저장이 충돌하면 최신 거래를 다시 읽고, 이미 확정됐으면 그 결과를 반환 |
 | Degradation | `TransactionService` | 은행·택배 장애는 결과 코드로 반환하고 다른 기능은 계속 동작 |
 | State Resynchronization | `recover_processing_transactions()`, `recovery/expiration_job.py` | 처리 중 거래를 `get_transfer_result(requestKey)`로 확인. 기록이 없으면 같은 키로 재요청. 서버 시작 직후 1회 + 주기 실행 |
 
