@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Escrow · QAS-01 신뢰성 데모",
-  description: "반품 마감 직전 운송장 접수와 자동 지급 경합을 검증하는 에스크로 데모",
+  title: "Escrow · 사람과 사람 사이, 안심을 잇다",
+  description: "거래 등록과 초대부터 입금 확인, 상품 발송, 구매확정까지. 서로의 안심을 잇는 중고거래 에스크로 서비스.",
 };
 
 const themeInitScript = `try{var v=localStorage.getItem("color-scheme");if(v==="light"||v==="dark"){document.documentElement.dataset.theme=v;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=v;}}catch(e){}`;
