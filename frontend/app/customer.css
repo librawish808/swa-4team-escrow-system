@@ -20,6 +20,8 @@
   --input: #667360;
   --ring: var(--brand-primary);
   --destructive: #FFA89F;
+  --destructive-fill: #FF5964;
+  --destructive-foreground: #24070B;
   --success: #BED8B8;
   --warning: #E9C781;
   --motion-press: 100ms;

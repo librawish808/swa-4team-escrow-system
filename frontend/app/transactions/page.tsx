@@ -54,8 +54,8 @@ function BankRecords({ item }: { item: CustomerTransaction }) {
       <div><dt>판매자 지급</dt><dd>{item.bank.payout_reference ? "완료" : item.status === "PAYOUT_PROCESSING" ? "결과 확인 중" : "미지급"}</dd></div>
       <div><dt>구매자 환불</dt><dd>{item.bank.refund_reference ? "완료" : item.status === "REFUND_PROCESSING" ? "결과 확인 중" : "환불 없음"}</dd></div>
     </dl>
-    <details className={styles.history}>
-      <summary>처리 기록과 거래 이력</summary>
+    <section className={styles.history} aria-labelledby="transaction-history-title">
+      <h3 id="transaction-history-title">처리 기록과 거래 이력</h3>
       <div className={styles.references}>
         {item.bank.deposit_reference && <p>입금 기록 {item.bank.deposit_reference}</p>}
         {item.bank.payout_reference && <p>지급 기록 {item.bank.payout_reference}</p>}
@@ -65,7 +65,7 @@ function BankRecords({ item }: { item: CustomerTransaction }) {
       <ol className={styles.timeline}>{item.events.map(event => <li key={event.id}>
         <p>{transactionEventLabels[event.kind] ?? event.label}</p><time dateTime={event.created_at}>{date(event.created_at)} · 한국 시각</time>
       </li>)}</ol>
-    </details>
+    </section>
   </Section>;
 }
 
@@ -288,7 +288,7 @@ function TransactionsWorkspace() {
           <h2 id="action-consent">{confirmation === "confirm" ? "상품을 확인하셨나요?" : "거래를 취소할까요?"}</h2>
           <p>{confirmation === "confirm" ? "구매확정하면 판매자에게 대금 지급을 요청합니다. 구매확정 후에는 거래를 취소할 수 없습니다." : "발송 전 거래를 취소합니다. 입금된 대금이 있으면 구매자에게 환불합니다."}</p>
           <div className={styles.consentActions}>
-            <Button size="lg" disabled={busy || offline} aria-busy={busy} onClick={() => action(confirmation === "confirm" ? "confirm" : "cancel")}><PendingLabel pending={busy} idle={confirmation === "confirm" ? "확인했으며 구매확정합니다" : "거래 취소에 동의합니다"}>처리 중…</PendingLabel></Button>
+            <Button size="lg" variant={confirmation === "cancel" ? "destructive" : "default"} disabled={busy || offline} aria-busy={busy} onClick={() => action(confirmation === "confirm" ? "confirm" : "cancel")}><PendingLabel pending={busy} idle={confirmation === "confirm" ? "확인했으며 구매확정합니다" : "거래 취소에 동의합니다"}>처리 중…</PendingLabel></Button>
             <Button variant="outline" disabled={busy} onClick={closeEditor}>돌아가기</Button>
           </div>
         </div> : waybillEditor ? <Section title="운송장 등록">
@@ -313,7 +313,7 @@ function TransactionsWorkspace() {
           {transaction.waybill_no && <p className={styles.waybill}><Icon name="truck" />{transaction.carrier} · {transaction.waybill_no}</p>}
         </Section>}
         <BankRecords item={transaction} />
-        {readOnly && can("cancel") && <div className={styles.cancel}><Button ref={cancelAction} variant="ghost" disabled={busy || offline} onClick={() => { returnAction.current = "cancel"; setConfirmation("cancel"); }}>발송 전 거래 취소</Button></div>}
+        {readOnly && can("cancel") && <div className={styles.cancel}><Button ref={cancelAction} variant="destructive" disabled={busy || offline} onClick={() => { returnAction.current = "cancel"; setConfirmation("cancel"); }}>발송 전 거래 취소</Button></div>}
       </section>
       {readOnly && hasPrimary && <TaskActions hint={can("confirm_purchase") ? "상품을 받은 뒤 구매확정해 주세요." : can("test_deposit") ? `${won(transaction.amount)} · 입금 대기` : undefined}>
         <Button ref={primaryAction} size="lg" disabled={busy || offline} aria-busy={busy} onClick={() => {

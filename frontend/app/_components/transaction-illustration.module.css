@@ -6,9 +6,6 @@
 }
 
 .heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
   margin-bottom: 16px;
   color: var(--muted-foreground);
   font-size: 12px;

@@ -24,7 +24,7 @@ export function TransactionIllustration() {
 
   return (
     <div className={styles.illustration} ref={illustration} role="img" aria-label="무선 헤드폰 100,000원 거래 예시. 입금 확인 완료, 상품 발송 대기, 구매확정 후 판매자에게 대금 지급.">
-      <div className={styles.heading}><span>함께 확인하는 거래</span><span>예시</span></div>
+      <p className={styles.heading}>함께 확인하는 거래</p>
       <div className={styles.product}>
         <div className={styles.headphones}>
           <svg viewBox="0 0 140 140" fill="none" aria-hidden="true">
