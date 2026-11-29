@@ -277,7 +277,7 @@ def test_deposit(transaction_id: str, body: Payload, user=Depends(actor), custom
         if tx.status in {S.DEPOSIT_CONFIRMED, S.WAYBILL_REGISTERED, S.PAYOUT_PROCESSING, S.COMPLETED}:
             return customer.view(tx, user["id"])
         if tx.status != S.WAITING_DEPOSIT:
-            raise HTTPException(409, "입금 대기 중인 거래만 테스트 입금할 수 있습니다.")
+            raise HTTPException(409, "입금 대기 중인 거래만 입금을 확인할 수 있습니다.")
         customer.bank.make_deposit(tx.id, tx.amount)
         result = customer.service.confirm_deposit(tx.id)
         require_result(result)
@@ -296,7 +296,7 @@ def waybill(transaction_id: str, body: WaybillInput, user=Depends(actor), custom
         if tx.status != S.DEPOSIT_CONFIRMED:
             raise HTTPException(409, "입금 확인 후에만 운송장을 등록할 수 있습니다.")
         if customer.db.execute("SELECT 1 FROM customer_shipments WHERE waybill_no=?", (body.waybill_no,)).fetchone():
-            raise HTTPException(409, "이미 등록된 테스트 운송장 번호입니다.")
+            raise HTTPException(409, "이미 등록된 운송장 번호입니다.")
         recipient = json.loads(row[1])
         customer.courier.add_shipment(body.waybill_no, recipient["name"])
         require_result(customer.service.register_waybill(tx.id, user["id"], body.waybill_no))

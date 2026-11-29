@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ServiceShell, Icon } from "../_components/service-shell";
 import { Field, Notice, PageHeading, Section, TaskActions, PendingLabel, LoadingStatus } from "../_components/customer-ui";
-import { CustomerApiError, customerRequest, getCustomerSession, transactionLabels, subscribeCustomerSessionChanges, type CustomerTransaction, type CustomerUser } from "../_lib/customer-api";
+import { CustomerApiError, customerRequest, getCustomerSession, transactionLabels, transactionEventLabels, subscribeCustomerSessionChanges, type CustomerTransaction, type CustomerUser } from "../_lib/customer-api";
 import styles from "./transactions.module.css";
 
 const won = (value: number) => `${value.toLocaleString("ko-KR")}원`;
@@ -19,12 +19,12 @@ function nextStep(item: CustomerTransaction) {
   const seller = item.role === "seller";
   switch (item.status) {
     case "WAITING_BUYER": return "초대 링크를 구매자에게 보내 주세요. 로그인하고 배송지를 입력하면 참여할 수 있습니다.";
-    case "WAITING_DEPOSIT": return seller ? "구매자의 테스트 입금을 기다리고 있습니다." : "테스트 입금을 완료하면 판매자가 상품을 발송할 수 있습니다. 실제 출금은 없습니다.";
+    case "WAITING_DEPOSIT": return seller ? "구매자의 입금 확인을 기다리고 있습니다." : "입금이 확인되면 판매자가 상품을 발송합니다.";
     case "DEPOSIT_CONFIRMED": return seller ? "상품을 발송한 뒤 택배사와 운송장 번호를 등록해 주세요." : "입금이 확인되었습니다. 판매자의 상품 발송을 기다리고 있습니다.";
     case "WAYBILL_REGISTERED": return seller ? "운송장이 등록되었습니다. 구매자의 상품 확인을 기다리고 있습니다." : "상품을 받은 뒤 상태를 확인해 주세요. 구매확정하면 판매자에게 대금 지급을 요청합니다.";
-    case "PAYOUT_PROCESSING": return "구매확정을 접수했습니다. 테스트 은행의 지급 결과를 확인하고 있습니다. 중복 지급은 요청하지 않습니다.";
+    case "PAYOUT_PROCESSING": return "구매확정을 접수했습니다. 판매대금 지급 결과를 확인하고 있습니다.";
     case "COMPLETED": return "구매확정과 판매자 대금 지급이 완료되었습니다.";
-    case "REFUND_PROCESSING": return "거래 취소를 접수했습니다. 테스트 은행의 환불 결과를 확인하고 있습니다.";
+    case "REFUND_PROCESSING": return "거래 취소를 접수했습니다. 환불 결과를 확인하고 있습니다.";
     case "CANCELLED": return "취소된 거래입니다. 입금·환불 결과를 아래에서 확인할 수 있습니다.";
     default: return "아래에서 거래의 현재 상태를 확인해 주세요.";
   }
@@ -49,7 +49,6 @@ function Status({ item, animate = false }: { item: CustomerTransaction; animate?
 
 function BankRecords({ item }: { item: CustomerTransaction }) {
   return <Section title="대금 처리">
-    <p className={styles.subtitle}>테스트 은행 처리 결과입니다. 실제 돈은 이동하지 않습니다.</p>
     <dl className={styles.recordRows}>
       <div><dt>입금</dt><dd>{item.bank.deposit_received ? "확인 완료" : "대기"}</dd></div>
       <div><dt>판매자 지급</dt><dd>{item.bank.payout_reference ? "완료" : item.status === "PAYOUT_PROCESSING" ? "결과 확인 중" : "미지급"}</dd></div>
@@ -64,7 +63,7 @@ function BankRecords({ item }: { item: CustomerTransaction }) {
         <p>거래 번호 {item.id}</p>
       </div>
       <ol className={styles.timeline}>{item.events.map(event => <li key={event.id}>
-        <p>{event.label}</p><time dateTime={event.created_at}>{date(event.created_at)} · 한국 시각</time>
+        <p>{transactionEventLabels[event.kind] ?? event.label}</p><time dateTime={event.created_at}>{date(event.created_at)} · 한국 시각</time>
       </li>)}</ol>
     </details>
   </Section>;
@@ -261,7 +260,7 @@ function TransactionsWorkspace() {
       if (create) { setCreate(false); setError(""); requestAnimationFrame(() => createButton.current?.focus()); }
       else backToList();
     }}><Icon name="back" />거래 목록</Button>}
-    {offline && <Notice tone="error">연결이 끊겼습니다. 마지막 확인 내역은 최신 상태와 다를 수 있습니다. <Button variant="ghost" onClick={() => setRefresh(value => value + 1)}>다시 연결</Button></Notice>}
+    {offline && <Notice tone="error">거래 내역을 불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요. <Button variant="ghost" onClick={() => setRefresh(value => value + 1)}>다시 연결</Button></Notice>}
     {error && <Notice tone="error">{error}</Notice>}
     {notice && <Notice tone="success">{notice}</Notice>}
     {loading ? <div className={styles.empty}><LoadingStatus>로그인 정보와 거래를 확인하고 있습니다.</LoadingStatus></div> : !user ? <>
@@ -273,7 +272,7 @@ function TransactionsWorkspace() {
         <Field id="title" label="상품명"><Input id="title" name="title" required minLength={2} maxLength={100} placeholder="거래할 상품 이름" autoComplete="off" autoFocus /></Field>
         <Field id="description" label="상품 설명 (선택)"><textarea id="description" name="description" maxLength={2000} rows={4} placeholder="상품 상태와 합의한 내용" /></Field>
         <Field id="amount" label="거래 금액 (원)" hint="1,000원 이상 100,000,000원 이하로 입력하세요."><Input id="amount" name="amount" type="number" inputMode="numeric" required min={1000} max={100000000} step={1} placeholder="1000" aria-describedby="amount-hint" /></Field>
-        <p className={styles.testNote}>거래를 등록하면 구매자 한 명을 초대할 수 있습니다. 은행·택배는 테스트 연동이며 실제 돈은 이동하지 않습니다.</p>
+        <p className={styles.formNote}>거래를 등록하면 구매자 한 명을 초대할 수 있습니다.</p>
         <Button type="submit" size="lg" disabled={busy} aria-busy={busy}><PendingLabel pending={busy} idle="거래 등록하기">등록 중…</PendingLabel></Button>
       </form>
     </> : selected ? transaction ? <>
@@ -287,13 +286,13 @@ function TransactionsWorkspace() {
         </div>
         {confirmation ? <div className={styles.confirmPanel} ref={consent} role="region" aria-labelledby="action-consent" tabIndex={-1}>
           <h2 id="action-consent">{confirmation === "confirm" ? "상품을 확인하셨나요?" : "거래를 취소할까요?"}</h2>
-          <p>{confirmation === "confirm" ? "구매확정하면 판매자에게 대금 지급을 요청합니다. 확정 후에는 이 화면에서 취소·환불할 수 없습니다." : "발송 전 거래를 취소합니다. 입금된 대금이 있으면 테스트 은행을 통해 구매자에게 환불합니다."}</p>
+          <p>{confirmation === "confirm" ? "구매확정하면 판매자에게 대금 지급을 요청합니다. 구매확정 후에는 거래를 취소할 수 없습니다." : "발송 전 거래를 취소합니다. 입금된 대금이 있으면 구매자에게 환불합니다."}</p>
           <div className={styles.consentActions}>
             <Button size="lg" disabled={busy || offline} aria-busy={busy} onClick={() => action(confirmation === "confirm" ? "confirm" : "cancel")}><PendingLabel pending={busy} idle={confirmation === "confirm" ? "확인했으며 구매확정합니다" : "거래 취소에 동의합니다"}>처리 중…</PendingLabel></Button>
             <Button variant="outline" disabled={busy} onClick={closeEditor}>돌아가기</Button>
           </div>
         </div> : waybillEditor ? <Section title="운송장 등록">
-          <p className={styles.subtitle}>테스트 택배사에 등록합니다. 실제 발송 접수는 이루어지지 않습니다.</p>
+          <p className={styles.subtitle}>발송한 상품의 택배사와 운송장 번호를 입력해 주세요.</p>
           <form className={styles.customerForm} onSubmit={waybill}>
             <Field id="carrier" label="택배사"><select id="carrier" name="carrier">{["CJ대한통운", "우체국택배", "한진택배", "롯데택배"].map(value => <option key={value}>{value}</option>)}</select></Field>
             <Field id="waybill_no" label="운송장 번호" hint="8~20자리 숫자를 입력하세요."><Input id="waybill_no" name="waybill_no" inputMode="numeric" required pattern="[0-9]{8,20}" minLength={8} maxLength={20} placeholder="운송장 번호" aria-describedby="waybill_no-hint" autoFocus /></Field>
@@ -316,14 +315,14 @@ function TransactionsWorkspace() {
         <BankRecords item={transaction} />
         {readOnly && can("cancel") && <div className={styles.cancel}><Button ref={cancelAction} variant="ghost" disabled={busy || offline} onClick={() => { returnAction.current = "cancel"; setConfirmation("cancel"); }}>발송 전 거래 취소</Button></div>}
       </section>
-      {readOnly && hasPrimary && <TaskActions hint={can("confirm_purchase") ? "상품을 받은 뒤 구매확정해 주세요." : can("test_deposit") ? `${won(transaction.amount)} · 실제 출금 없음` : undefined}>
+      {readOnly && hasPrimary && <TaskActions hint={can("confirm_purchase") ? "상품을 받은 뒤 구매확정해 주세요." : can("test_deposit") ? `${won(transaction.amount)} · 입금 대기` : undefined}>
         <Button ref={primaryAction} size="lg" disabled={busy || offline} aria-busy={busy} onClick={() => {
           returnAction.current = "primary";
           if (can("share_invite")) void copyInvitation();
           else if (can("test_deposit")) action("test-deposit");
           else if (can("register_waybill")) setWaybillEditor(true);
           else if (can("confirm_purchase")) setConfirmation("confirm");
-        }}><PendingLabel pending={busy} idle={can("share_invite") ? "초대 링크 복사" : can("test_deposit") ? "테스트 입금하기" : can("register_waybill") ? "운송장 등록" : "구매확정하기"}>처리 중…</PendingLabel></Button>
+        }}><PendingLabel pending={busy} idle={can("share_invite") ? "초대 링크 복사" : can("test_deposit") ? "입금 확인하기" : can("register_waybill") ? "운송장 등록" : "구매확정하기"}>처리 중…</PendingLabel></Button>
       </TaskActions>}
     </> : <div className={styles.empty}><h1>거래를 찾을 수 없습니다</h1><p>접근할 수 있는 거래인지 확인하거나 목록에서 다시 선택해 주세요.</p><Button variant="outline" onClick={backToList}>거래 목록으로</Button></div> : <>
       <PageHeading title="내 거래" description={`진행 중 ${items.filter(item => !completed(item)).length}건 · 완료 ${items.filter(completed).length}건`}>

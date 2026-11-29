@@ -2,10 +2,9 @@
 .workMain { max-width: 824px; padding-top: 24px; }
 .narrow { max-width: 544px; padding-top: 64px; }
 .subtitle { color: var(--muted-foreground); font-size: 14px; line-height: 1.8; margin: 10px 0; overflow-wrap: anywhere; }
-.testNote { color: var(--muted-foreground); font-size: 13px; line-height: 1.8; margin-top: 28px; }
+.formNote { color: var(--muted-foreground); font-size: 13px; line-height: 1.8; }
 .customerForm { display: grid; gap: 24px; margin-top: 28px; }
 .customerForm > h2 { font-size: 22px; margin-bottom: 4px; }
-.customerForm > .testNote { margin: 0; }
 .accountCard { padding: 24px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 28px 0; animation: var(--motion-fade-name) var(--motion-panel) ease-out both; }
 .accountCard .subtitle { margin-top: 0; }
 .accountCard h2 { overflow-wrap: anywhere; }

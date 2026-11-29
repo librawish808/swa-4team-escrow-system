@@ -111,7 +111,6 @@ export default function JoinPage() {
        <Field id="join-address-detail" label="상세 주소 (선택)"><Input id="join-address-detail" name="address_detail" autoComplete="shipping address-line2" maxLength={200} /></Field>
        <Button type="submit" size="lg" disabled={busy} aria-busy={busy}><PendingLabel pending={busy} idle="거래 참여하기">참여 중…</PendingLabel></Button>
       </form>}
-     <p className={styles.testNote}>은행·택배는 테스트 연결입니다. 실제 돈은 이동하지 않습니다.</p>
     </>}
    </main>
   </ServiceShell>

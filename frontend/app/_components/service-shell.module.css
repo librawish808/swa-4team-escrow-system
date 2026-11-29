@@ -21,7 +21,6 @@
 .footerLinks { display: flex; align-items: center; gap: 24px; }
 .footerLinks > a { display: inline-flex; min-height: 48px; align-items: center; }
 .footerLinks a:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 4px; }
-.footer > p { align-self: center; }
 @media (max-width: 900px) { .account > span { display: none; } .headerInner { gap: 16px; } .nav { gap: 12px; } }
 @media (max-width: 680px) {
   .headerInner { height: 72px; padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); gap: 8px; }

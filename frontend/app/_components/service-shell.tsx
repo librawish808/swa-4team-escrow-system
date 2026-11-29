@@ -134,7 +134,6 @@ export function ServiceShell({ children, active }: { children: ReactNode; active
       {children}
       <footer className={styles.footer}>
         <div className={styles.footerLinks}><span>© Escrow</span><Link href="/#faq">도움말</Link><Link href="/#how-it-works">이용 방법</Link></div>
-        <p>은행·택배 테스트 연동 · 실제 돈은 이동하지 않습니다.</p>
       </footer>
     </div>
   );

@@ -63,3 +63,12 @@ export function safeCustomerNext(value: string | null): string {
   return value;
 }
 export const transactionLabels: Record<string,string> = { WAITING_BUYER: "구매자 참여 대기", WAITING_DEPOSIT: "입금 대기", DEPOSIT_CONFIRMED: "입금 확인 · 발송 대기", WAYBILL_REGISTERED: "배송 중 · 구매확정 대기", PAYOUT_PROCESSING: "판매대금 지급 확인 중", COMPLETED: "거래 완료", REFUND_PROCESSING: "환불 확인 중", CANCELLED: "거래 취소" };
+// Render system events by kind so previously saved labels use the current service copy.
+export const transactionEventLabels: Record<string, string> = {
+  DEPOSIT_CONFIRMED: "입금이 확인됐어요",
+  WAYBILL_REGISTERED: "판매자가 운송장을 등록했어요",
+  PAYOUT_PROCESSING: "판매대금 지급 결과를 확인하고 있어요",
+  COMPLETED: "구매확정 및 대금 지급이 완료됐어요",
+  REFUND_PROCESSING: "환불 결과를 확인하고 있어요",
+  CANCELLED: "거래가 취소됐어요",
+};

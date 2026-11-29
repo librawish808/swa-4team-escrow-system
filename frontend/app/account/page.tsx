@@ -74,7 +74,6 @@ export default function AccountPage() {
           {error && <Notice tone="error"><p id="account-error">{error}</p></Notice>}
           <Button type="submit" size="lg" disabled={busy} aria-busy={busy}><PendingLabel pending={busy} idle={mode === "signup" ? "회원가입하고 시작하기" : "로그인"}>확인 중…</PendingLabel></Button>
         </form>
-        <p className={styles.testNote}>회원·거래 정보는 저장됩니다. 은행·택배는 테스트 연결이며 실제 결제와 송금은 발생하지 않습니다.</p>
       </main>
     </ServiceShell>
   );

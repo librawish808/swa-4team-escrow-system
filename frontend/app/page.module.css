@@ -49,8 +49,7 @@
   word-break: keep-all;
 }
 
-.invitationNote,
-.testNote {
+.invitationNote {
   max-width: 560px;
   font-size: 14px;
   line-height: 1.8;
@@ -61,10 +60,6 @@
 
 .invitationNote {
   margin: 16px 0 0;
-}
-
-.testNote {
-  margin: 36px 0 0;
 }
 
 .howSection,

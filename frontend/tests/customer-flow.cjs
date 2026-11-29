@@ -239,7 +239,7 @@ describe("customer escrow browser regression", { concurrency: false, timeout: 24
   });
 
   it("test deposit makes the transaction ready for seller shipment", async () => {
-    await buyerPage.getByRole("button", { name: "테스트 입금하기", exact: true }).click();
+    await buyerPage.getByRole("button", { name: "입금 확인하기", exact: true }).click();
     const value = await waitStatus(buyer, "DEPOSIT_CONFIRMED");
     assert(value.bank.deposit_received && value.bank.deposit_reference);
     await sellerPage.getByRole("button", { name: "운송장 등록", exact: true }).click({ timeout: 15000 });
