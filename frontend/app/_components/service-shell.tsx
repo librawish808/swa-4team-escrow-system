@@ -4,12 +4,16 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { customerRequest, getCustomerSession, notifyCustomerSessionChanged, subscribeCustomerSessionChanges, type CustomerUser } from "../_lib/customer-api";
+import { Button, buttonVariants } from "@/components/ui/button";
 import styles from "./service-shell.module.css";
 
-type IconName = "shield" | "arrow" | "check" | "package" | "wallet" | "truck" | "chevron" | "help" | "plus" | "clock" | "refresh" | "search" | "close" | "lock" | "link";
+type IconName = "shield" | "arrow" | "check" | "package" | "wallet" | "truck" | "chevron" | "help" | "plus" | "clock" | "refresh" | "search" | "close" | "lock" | "link" | "back" | "sun" | "moon";
 
 export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
   const paths: Record<IconName, ReactNode> = {
+    back: <path d="M20 12H5m6-6-6 6 6 6" />,
+    sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>,
+    moon: <path d="M20 15a8 8 0 0 1-11-11 9 9 0 1 0 11 11Z"/>,
     shield: <><path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z" /><path d="m8.5 12 2.3 2.3 4.7-4.8" /></>,
     arrow: <><path d="M4 12h15M13 6l6 6-6 6" /></>,
     check: <path d="m5 12 4 4L19 6" />,
@@ -30,7 +34,7 @@ export function Icon({ name, size = 20, className }: { name: IconName; size?: nu
 }
 
 export function Logo() {
-  return <span className={styles.logo}><span className={styles.logoMark}><Icon name="shield" size={28} /></span>escrow<span className={styles.logoDot}>.</span></span>;
+  return <span className={styles.logo}>escrow</span>;
 }
 
 export function ServiceShell({ children, active }: { children: ReactNode; active?: "home" | "transactions" }) {
@@ -39,65 +43,97 @@ export function ServiceShell({ children, active }: { children: ReactNode; active
   const [signingOut, setSigningOut] = useState(false);
   const [sessionError, setSessionError] = useState("");
   const shell = useRef<HTMLDivElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const signOutLock = useRef(false);
   const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
     let current = true;
+    let epoch = 0;
     const refresh = () => {
+      const request = ++epoch;
       getCustomerSession().then((session) => {
-        if (current) setUser(session.user);
-      }).catch(() => { if (current) setUser(null); });
+        if (current && request === epoch) setUser(session.user);
+      }).catch(() => { if (current && request === epoch) setUser(null); });
     };
     refresh();
     const unsubscribe = subscribeCustomerSessionChanges(refresh);
     return () => { current = false; unsubscribe(); };
   }, [pathname]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    navigation.current?.querySelector<HTMLAnchorElement>("a")?.focus();
+    const outside = (event: PointerEvent) => {
+      if (!header.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [menuOpen]);
+
+  function toggleTheme() {
+    const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')?.setAttribute("content", theme);
+    try { localStorage.setItem("color-scheme", theme); } catch { /* Session-only preference when storage is unavailable. */ }
+  }
+
   async function signOut() {
+    if (signOutLock.current) return;
+    signOutLock.current = true;
     setSigningOut(true);
     setSessionError("");
     try {
       await customerRequest("/auth/logout", { method: "POST", body: "{}" });
       setUser(null);
+      setMenuOpen(false);
       notifyCustomerSessionChanged();
       router.replace("/account");
     } catch (error) {
       setSessionError(error instanceof Error ? error.message : "로그아웃하지 못했습니다. 다시 시도해 주세요.");
-    } finally { setSigningOut(false); }
+    } finally { signOutLock.current = false; setSigningOut(false); }
   }
+
   return (
-    <div className={styles.shell} ref={shell}>
+    <div className={`${styles.shell} customer-scope`} ref={shell} data-customer-shell>
       <a className={styles.skip} href="#main-content" onClick={(event) => {
         const main = shell.current?.querySelector("main");
         if (main) { event.preventDefault(); main.tabIndex = -1; main.focus(); main.scrollIntoView(); }
       }}>본문으로 바로가기</a>
-      <header className={styles.header}>
+      <header className={styles.header} ref={header} onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenuOpen(false);
+      }} onKeyDown={(event) => {
+        if (event.key === "Escape" && menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }
+      }}>
         <div className={styles.headerInner}>
-          <Link href="/" aria-label="Escrow 홈"><Logo /></Link>
-          <nav className={`${styles.nav} ${menuOpen ? styles.navOpen : ""}`} id="service-navigation" aria-label="주 메뉴">
-            <Link href="/#about" onClick={() => setMenuOpen(false)}>서비스 소개</Link>
+          <Link href="/" className={styles.brandLink} aria-label="Escrow 홈"><Logo /></Link>
+          <nav ref={navigation} className={`${styles.nav} ${menuOpen ? styles.navOpen : ""}`} id="service-navigation" aria-label="주 메뉴">
             <Link href="/#how-it-works" onClick={() => setMenuOpen(false)}>이용 방법</Link>
-            <Link href="/#faq" onClick={() => setMenuOpen(false)}>자주 묻는 질문</Link>
-            {user ? <span className={styles.mobileAccount}>{user.name}님 <button type="button" onClick={signOut} disabled={signingOut}>{signingOut ? "로그아웃 중" : "로그아웃"}</button></span> : <Link href="/account" className={styles.mobileAccount} onClick={() => setMenuOpen(false)}>로그인 · 회원가입</Link>}
+            <Link href="/#faq" onClick={() => setMenuOpen(false)}>도움말</Link>
+            <Button variant="ghost" size="icon" className={styles.themeButton} onClick={toggleTheme} aria-label="화면 테마 전환">
+              <span className={styles.sun}><Icon name="sun" /></span><span className={styles.moon}><Icon name="moon" /></span>
+            </Button>
+            <div className={styles.mobileAccount}>
+              {user ? <><span>{user.name}님</span><Button variant="ghost" onClick={signOut} disabled={signingOut}>{signingOut ? "로그아웃 중" : "로그아웃"}</Button></> : <Link href="/account" className={buttonVariants({ variant: "outline" })} onClick={() => setMenuOpen(false)}>로그인 · 회원가입</Link>}
+            </div>
           </nav>
           <div className={styles.headerActions}>
-            {user ? <span className={styles.account}><span title={user.name}>{user.name}님</span><button type="button" onClick={signOut} disabled={signingOut}>{signingOut ? "로그아웃 중" : "로그아웃"}</button></span> : <Link href="/account" className={styles.accountLink}>로그인</Link>}
-            <Link href="/transactions" className={styles.myTransactions} aria-current={active === "transactions" ? "page" : undefined}>내 거래</Link>
-            <button type="button" className={styles.menuButton} onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "메뉴 닫기" : "메뉴 열기"} aria-expanded={menuOpen} aria-controls="service-navigation">
+            {user ? <div className={styles.account}><span title={user.name}>{user.name}님</span><Button variant="ghost" onClick={signOut} disabled={signingOut}>{signingOut ? "로그아웃 중" : "로그아웃"}</Button></div> : <Link href="/account" className={`${buttonVariants({ variant: "ghost" })} ${styles.accountLink}`}>로그인</Link>}
+            <Link href="/transactions" className={buttonVariants({ variant: "outline" })} aria-current={active === "transactions" ? "page" : undefined}>내 거래</Link>
+            <Button variant="ghost" size="icon" className={styles.menuButton} ref={menuButton} onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "메뉴 닫기" : "메뉴 열기"} aria-expanded={menuOpen} aria-controls="service-navigation">
               {menuOpen ? <Icon name="close" /> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>}
-            </button>
+            </Button>
           </div>
         </div>
       </header>
-      {sessionError ? <p role="alert" className={styles.sessionError}>{sessionError}</p> : null}
+      {sessionError && <p role="alert" className={styles.sessionError}>{sessionError}</p>}
       {children}
       <footer className={styles.footer}>
-        <div className={styles.footerMain}>
-          <div><Link href="/" aria-label="Escrow 홈"><Logo /></Link><p>사람과 사람 사이, 안심을 잇다.</p></div>
-          <div className={styles.footerLinks}><Link href="/#how-it-works">이용 가이드</Link><Link href="/#faq">도움말</Link><Link href="/transactions">내 거래</Link></div>
-        </div>
-        <div className={styles.footerBottom}><p>© Escrow. Built for peace of mind.</p><p>은행·택배 테스트 연동 · 실제 입금 및 송금은 발생하지 않습니다.</p></div>
+        <div className={styles.footerLinks}><span>© Escrow</span><Link href="/#faq">도움말</Link><Link href="/#how-it-works">이용 방법</Link></div>
+        <p>은행·택배 테스트 연동 · 실제 돈은 이동하지 않습니다.</p>
       </footer>
     </div>
   );

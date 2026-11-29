@@ -1,0 +1,151 @@
+.illustration {
+  width: min(350px, 100%);
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--foreground);
+}
+
+.heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 166px;
+}
+
+.headphones svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 65%;
+}
+
+.shadow {
+  fill: var(--foreground);
+  opacity: .06;
+}
+
+.productInfo h2 {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -.04em;
+}
+
+.price {
+  margin: 8px 0 0;
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -.04em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.price span {
+  margin-left: 3px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.parties {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.status {
+  margin-top: 14px;
+  padding-block: 16px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-block: 10px;
+  font-size: 14px;
+}
+
+.statusRow svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.complete svg {
+  color: var(--ring);
+}
+
+.value {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.caption {
+  margin: 8px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.caption strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .illustration[data-revealed="true"] .headphones {
+    animation: settle 720ms cubic-bezier(.2, .7, .2, 1) both;
+  }
+
+  .illustration[data-revealed="true"] .productInfo,
+  .illustration[data-revealed="true"] .statusRow,
+  .illustration[data-revealed="true"] .caption {
+    animation: appear 480ms cubic-bezier(.2, .7, .2, 1) both;
+  }
+
+  .illustration[data-revealed="true"] .productInfo { animation-delay: 100ms; }
+  .illustration[data-revealed="true"] .statusRow:nth-child(1) { animation-delay: 220ms; }
+  .illustration[data-revealed="true"] .statusRow:nth-child(2) { animation-delay: 340ms; }
+  .illustration[data-revealed="true"] .statusRow:nth-child(3) { animation-delay: 460ms; }
+  .illustration[data-revealed="true"] .caption { animation-delay: 580ms; }
+
+  .illustration[data-revealed="true"] .complete svg path {
+    stroke-dasharray: 24;
+    animation: check 320ms ease-out 480ms both;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .headphones svg { transition: transform 320ms cubic-bezier(.2, .7, .2, 1); }
+    .illustration:hover .headphones svg { transform: translateY(-4px) rotate(-3deg); }
+  }
+}
+
+@keyframes settle {
+  from { opacity: 0; transform: translateY(12px) rotate(-7deg) scale(.96); }
+  to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
+
+@keyframes appear {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes check {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
