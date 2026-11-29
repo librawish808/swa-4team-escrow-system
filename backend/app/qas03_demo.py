@@ -21,7 +21,7 @@ from .bootstrap import EscrowSystem, build_system
 from .external.mock_bank import BankFault, MockBankServer
 from .external.mock_courier import MockCourierServer
 from .external.ports import BankPort
-from .policy.policy import SimpleTransactionPolicy
+from .reliability.policy import SimpleTransactionPolicy
 from .recovery.expiration_job import ExpirationJob
 from .transaction.models import Transaction, TransactionStatus as S
 from .transaction.service import RecoveryReport, ServiceResult, TransactionService

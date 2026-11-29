@@ -11,8 +11,8 @@ from .external.delivery_client import DeliveryApiClient
 from .external.mock_bank import MockBankServer
 from .external.mock_courier import MockCourierServer
 from .external.ports import BankPort
-from .policy.policy import SimpleTransactionPolicy
-from .policy.request_guard import SqliteRequestGuard
+from .reliability.policy import SimpleTransactionPolicy
+from .reliability.request_guard import SqliteRequestGuard
 from .recovery.expiration_job import ExpirationJob
 from .transaction.repository import SqliteTransactionRepository
 from .transaction.service import TransactionService

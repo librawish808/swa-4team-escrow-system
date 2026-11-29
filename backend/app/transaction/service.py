@@ -16,8 +16,8 @@ from typing import List, Optional, Tuple
 
 from ..external.ports import BankPort, DeliveryPort
 from ..external.results import LookupStatus, TransferResult, TransferStatus
-from ..policy.policy import TransactionPolicy
-from ..policy.request_guard import RequestGuard
+from ..reliability.policy import TransactionPolicy
+from ..reliability.request_guard import RequestGuard
 from .models import Transaction, TransactionStatus as S
 from .repository import ConcurrentModificationError, TransactionRepository
 

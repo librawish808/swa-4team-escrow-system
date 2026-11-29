@@ -66,7 +66,7 @@ cd backend
 | Retry (조회 전용) | `BankAdapter._lookup`, `DeliveryAdapter` | 입금·결과·배송 조회만 재시도. 지급·환불 요청은 재시도하지 않음 |
 | 외부 호출 전 상태 저장 | `transaction/service.py` | `start_payout()` → `save()` → `request_payout()` 순서 |
 | 멱등키 (requestKey) | `Transaction.payout_request_key` | `PAYOUT-{거래ID}`. Mock 은행은 같은 키를 한 번만 처리 |
-| 중복 요청 방지 | `policy/request_guard.py`, `TransactionService._start_transfer` | 점유 기록과 처리 중 상태를 **한 트랜잭션**으로 저장. 재시작 후에도 유지되고, 중간에 서버가 죽으면 둘 다 남지 않아 재요청 가능 |
+| 중복 요청 방지 | `reliability/request_guard.py`, `TransactionService._start_transfer` | 점유 기록과 처리 중 상태를 **한 트랜잭션**으로 저장. 재시작 후에도 유지되고, 중간에 서버가 죽으면 둘 다 남지 않아 재요청 가능 |
 | 저장 충돌 시 재판단 | `TransactionService._apply_transfer_result`, `_reconcile` | 복구 작업이 먼저 확정해 저장이 충돌하면 최신 거래를 다시 읽고, 이미 확정됐으면 그 결과를 반환 |
 | Degradation | `TransactionService` | 은행·택배 장애는 결과 코드로 반환하고 다른 기능은 계속 동작 |
 | State Resynchronization | `recover_processing_transactions()`, `recovery/expiration_job.py` | 처리 중 거래를 `get_transfer_result(requestKey)`로 확인. 기록이 없으면 같은 키로 재요청. 서버 시작 직후 1회 + 주기 실행 |
@@ -77,12 +77,12 @@ cd backend
 |---|---|---|
 | `backend/app/external/` | A. BankPort, DeliveryPort, Adapter·ApiClient·Mapper, 결과 타입 | Mock 은행·택배 포함, 장애 주입 가능 |
 | `backend/app/transaction/` | B. Transaction, TransactionRepository, TransactionService | QAS-03 시연용 최소 구현 |
-| `backend/app/policy/` | C. TransactionPolicy, RequestGuard | QAS-03 시연용 최소 구현 |
+| `backend/app/reliability/` | TransactionPolicy, RequestGuard (B DCD의 Reliability Management) | QAS-03 시연용 최소 구현. `app/policy.py`(C)와 이름이 겹치지 않게 분리 |
 | `backend/app/recovery/` | ExpirationJob | 장애 복구. 기한 만료 판단은 통합 시 추가 |
 | `backend/app/qas03_demo.py`, `qas03_api.py` | 데모 실행 상태, `/api/qas-03/...` | `main.py`에 라우터 한 줄로 연결 |
 | `frontend/app/qas-03/` | 데모 화면 | 페이지 전용 CSS 모듈. QAS-01 화면과 같은 디자인 |
 
-`transaction/`과 `policy/`는 QAS-02(B)·QAS-01(C) 구현과 통합할 때 인터페이스를 유지한 채 교체한다. 단, 교체 후에도 두 규칙은 유지해야 한다: **은행 호출 전에 처리 중 상태를 저장**하고, **`SUCCEEDED`일 때만 완료로 변경**한다.
+`transaction/`과 `reliability/`는 QAS-02(B)·QAS-01(C) 구현과 통합할 때 인터페이스를 유지한 채 교체한다. 단, 교체 후에도 두 규칙은 유지해야 한다: **은행 호출 전에 처리 중 상태를 저장**하고, **`SUCCEEDED`일 때만 완료로 변경**한다.
 
 ## API (`/api/qas-03`)
 
