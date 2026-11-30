@@ -1,0 +1,347 @@
+"""Authenticated customer API, isolated from the technical QAS demonstrations."""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import secrets
+import sqlite3
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from ..transaction.models import TransactionStatus as S
+from ..transaction.models import InvalidTransition
+from ..transaction.repository import ConcurrentModificationError
+from .store import CustomerStore, SESSION_SECONDS, digest, now, password_hash, password_matches
+
+COOKIE = "escrow_customer_session"
+DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
+
+
+class CustomerRoute(APIRoute):
+    def get_route_handler(self):
+        original = super().get_route_handler()
+        async def handler(request: Request):
+            try:
+                return await original(request)
+            except RequestValidationError:
+                return JSONResponse(status_code=422, content={"detail": "입력 형식을 확인하세요. 필수 항목과 글자 수, 금액을 확인해 주세요."})
+            except (ConcurrentModificationError, InvalidTransition, sqlite3.IntegrityError):
+                return JSONResponse(status_code=409, content={"detail": "거래가 변경되었습니다. 현재 상태를 확인한 뒤 다시 시도하세요."})
+            except sqlite3.OperationalError:
+                return JSONResponse(status_code=503, content={"detail": "저장 결과를 확인할 수 없습니다. 잠시 후 거래 상태를 새로고침해 주세요."})
+        return handler
+
+
+router = APIRouter(prefix="/api/customer", route_class=CustomerRoute)
+
+
+class Payload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Credentials(Payload):
+    email: EmailStr = Field(max_length=254)
+    password: str = Field(min_length=10, max_length=128, strict=True)
+
+
+class Signup(Credentials):
+    name: str = Field(min_length=2, max_length=40, strict=True)
+
+    @field_validator("name")
+    @classmethod
+    def meaningful_name(cls, value):
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("이름은 두 글자 이상 입력하세요")
+        return value
+
+
+class TransactionInput(Payload):
+    title: str = Field(min_length=2, max_length=100, strict=True)
+    description: str = Field(default="", max_length=2000, strict=True)
+    amount: int = Field(ge=1000, le=100000000, strict=True)
+
+    @field_validator("title", "description")
+    @classmethod
+    def trim_text(cls, value, info):
+        value = value.strip()
+        if info.field_name == "title" and len(value) < 2:
+            raise ValueError("상품명을 입력하세요")
+        return value
+
+
+class RecipientInput(Payload):
+    recipient_name: str = Field(min_length=2, max_length=40, strict=True)
+    recipient_phone: str = Field(pattern=r"^01[016789]-?\d{3,4}-?\d{4}$", strict=True)
+    postal_code: str = Field(pattern=r"^\d{5}$", strict=True)
+    address: str = Field(min_length=5, max_length=200, strict=True)
+    address_detail: str = Field(default="", max_length=200, strict=True)
+
+    @field_validator("recipient_name", "address", "address_detail")
+    @classmethod
+    def trim_recipient(cls, value, info):
+        value = value.strip()
+        minimum = {"recipient_name": 2, "address": 5, "address_detail": 0}[info.field_name]
+        if len(value) < minimum:
+            raise ValueError("배송지 정보를 확인하세요")
+        return value
+
+
+class WaybillInput(Payload):
+    carrier: Literal["CJ대한통운", "우체국택배", "한진택배", "롯데택배"]
+    waybill_no: str = Field(pattern=r"^\d{8,20}$", strict=True)
+
+
+def store(request: Request) -> CustomerStore:
+    return request.app.state.customer_store
+
+
+def session(request: Request, customer: CustomerStore = Depends(store)):
+    with customer.atomic():
+        value = customer.session(request.cookies.get(COOKIE))
+    if not value:
+        raise HTTPException(401, "로그인이 필요합니다.")
+    return value
+
+
+def actor(value=Depends(session)):
+    if not value["user"]:
+        raise HTTPException(401, "로그인이 필요합니다.")
+    return value["user"]
+
+
+def csrf(request: Request, value=Depends(session)):
+    origin = request.headers.get("origin")
+    allowed = {v.strip() for v in os.environ.get("CUSTOMER_ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",") if v.strip()}
+    if origin and origin not in allowed:
+        raise HTTPException(403, "허용되지 않은 요청 출처입니다.")
+    supplied = request.headers.get("x-csrf-token", "")
+    if not supplied or not hmac.compare_digest(supplied.encode(), value["csrf_token"].encode()):
+        raise HTTPException(403, "요청 인증이 만료됐습니다. 새로고침 후 다시 시도하세요.")
+    return value
+
+
+def cookie(response: Response, token: str):
+    response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="lax", path="/",
+                        secure=os.environ.get("CUSTOMER_COOKIE_SECURE", "").lower() in {"true", "1", "yes"})
+
+
+@router.get("/session")
+def get_session(request: Request, response: Response, customer=Depends(store)):
+    with customer.atomic():
+        value = customer.session(request.cookies.get(COOKIE))
+        if not value:
+            token, value = customer.new_session(request.cookies.get(COOKIE))
+            cookie(response, token)
+        return value
+
+
+def limit_auth(request, customer, email):
+    # Persist counters before verification so rejected credentials cannot roll them back.
+    # The Next.js proxy shares one address. Do not trust arbitrary forwarded headers;
+    # account limits stay strict while the shared host budget is separately configurable.
+    host = request.client.host if request.client else "unknown"
+    try:
+        host_limit = max(1, int(os.environ.get("CUSTOMER_AUTH_IP_LIMIT", "200")))
+    except ValueError:
+        host_limit = 200
+    with customer.atomic():
+        customer.rate_limit(f"ip:{host}", limit=host_limit)
+        customer.rate_limit(f"email:{email}")
+
+
+@router.post("/auth/signup", status_code=201, dependencies=[Depends(csrf)])
+def signup(body: Signup, request: Request, response: Response, customer=Depends(store)):
+    email = str(body.email).casefold()
+    limit_auth(request, customer, email)
+    encoded = password_hash(body.password)
+    with customer.atomic():
+        if customer.db.execute("SELECT 1 FROM customer_users WHERE email=?", (email,)).fetchone():
+            raise HTTPException(409, "이미 가입된 이메일입니다. 로그인해 주세요.")
+        user_id = uuid.uuid4().hex
+        customer.db.execute("INSERT INTO customer_users VALUES (?,?,?,?,?)", (user_id, email, body.name, encoded, now()))
+        token, value = customer.new_session(request.cookies.get(COOKIE), user_id)
+        cookie(response, token)
+        return value
+
+
+@router.post("/auth/login", dependencies=[Depends(csrf)])
+def login(body: Credentials, request: Request, response: Response, customer=Depends(store)):
+    email = str(body.email).casefold()
+    limit_auth(request, customer, email)
+    with customer.atomic():
+        row = customer.db.execute("SELECT id,password_hash FROM customer_users WHERE email=?", (email,)).fetchone()
+    encoded = row[1] if row else "scrypt$00000000000000000000000000000000$" + "0" * 128
+    if not password_matches(body.password, encoded) or not row:
+        raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요.")
+    with customer.atomic():
+        token, value = customer.new_session(request.cookies.get(COOKIE), row[0])
+        cookie(response, token)
+        return value
+
+
+@router.post("/auth/logout", dependencies=[Depends(csrf)])
+def logout(body: Payload, request: Request, response: Response, customer=Depends(store)):
+    with customer.atomic():
+        customer.db.execute("DELETE FROM customer_sessions WHERE token_hash=?", (digest(request.cookies.get(COOKIE, "")),))
+    response.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax")
+    return {"ok": True}
+
+
+@router.get("/transactions")
+def transactions(user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        customer.recover()
+        rows = customer.db.execute(
+            "SELECT t.id FROM transactions t JOIN customer_details d ON d.transaction_id=t.id WHERE t.seller_id=? OR t.buyer_id=? ORDER BY d.created_at DESC", (user["id"], user["id"])
+        ).fetchall()
+        return {"transactions": [customer.view(customer.repo.find_by_id(row[0]), user["id"]) for row in rows]}
+
+
+@router.post("/transactions", status_code=201, dependencies=[Depends(csrf)])
+def create_transaction(body: TransactionInput, user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        tx = customer.service.create_transaction(user["id"], body.amount)
+        tx.invite_token = secrets.token_urlsafe(32)
+        customer.db.execute("UPDATE transactions SET invite_token=? WHERE id=?", (tx.invite_token, tx.id))
+        stamp = now()
+        customer.db.execute("INSERT INTO customer_details VALUES (?,?,?,NULL,NULL,?,?)", (tx.id, body.title, body.description, stamp, stamp))
+        customer.event(tx.id, "CREATED", "판매자가 거래를 등록했어요")
+        return customer.view(tx, user["id"])
+
+
+@router.get("/transactions/{transaction_id}")
+def get_transaction(transaction_id: str, user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        customer.transaction(transaction_id, user["id"])
+        customer.recover()
+        return customer.view(customer.transaction(transaction_id, user["id"]), user["id"])
+
+
+def invited(customer, token):
+    row = customer.db.execute("SELECT id FROM transactions WHERE invite_token=?", (token,)).fetchone()
+    if not row:
+        raise HTTPException(404, "초대 링크를 찾을 수 없습니다.")
+    return customer.repo.find_by_id(row[0])
+
+
+@router.get("/invitations/{token}")
+def invitation(token: str, customer=Depends(store)):
+    with customer.atomic():
+        tx = invited(customer, token)
+        row = customer.db.execute("SELECT title,description FROM customer_details WHERE transaction_id=?", (tx.id,)).fetchone()
+        return {"id": tx.id, "title": row[0], "description": row[1], "amount": tx.amount, "status": tx.status.value,
+                "seller_name": customer.user(tx.seller_id)["name"], "can_join": tx.status == S.WAITING_BUYER}
+
+
+@router.post("/invitations/{token}/join", dependencies=[Depends(csrf)])
+def join(token: str, body: RecipientInput, user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        tx = invited(customer, token)
+        if tx.buyer_id == user["id"]:
+            return customer.view(tx, user["id"])
+        result = customer.service.join_transaction(tx.id, user["id"], token)
+        if result.code == "REJECTED":
+            raise HTTPException(409, result.message)
+        recipient = {"name": body.recipient_name, "phone": body.recipient_phone, "postal_code": body.postal_code,
+                     "address": body.address, "address_detail": body.address_detail}
+        customer.db.execute("UPDATE customer_details SET recipient_json=? WHERE transaction_id=?", (json.dumps(recipient, ensure_ascii=False), tx.id))
+        customer.event(tx.id, "JOINED", "구매자가 거래에 참여했어요")
+        return customer.view(customer.repo.find_by_id(tx.id), user["id"])
+
+
+def require_role(tx, user_id, role):
+    if user_id != (tx.seller_id if role == "seller" else tx.buyer_id):
+        raise HTTPException(403, "이 작업을 수행할 거래 권한이 없습니다.")
+
+
+def require_result(result):
+    if result.code in {"REJECTED", "WAYBILL_INVALID"}:
+        raise HTTPException(409, result.message or "현재 거래 상태에서 처리할 수 없습니다.")
+    if result.code in {"BANK_UNAVAILABLE", "COURIER_UNAVAILABLE"}:
+        raise HTTPException(503, result.message)
+
+
+@router.post("/transactions/{transaction_id}/test-deposit", dependencies=[Depends(csrf)])
+def test_deposit(transaction_id: str, body: Payload, user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        tx = customer.transaction(transaction_id, user["id"])
+        require_role(tx, user["id"], "buyer")
+        if tx.status in {S.DEPOSIT_CONFIRMED, S.WAYBILL_REGISTERED, S.PAYOUT_PROCESSING, S.COMPLETED}:
+            return customer.view(tx, user["id"])
+        if tx.status != S.WAITING_DEPOSIT:
+            raise HTTPException(409, "입금 대기 중인 거래만 입금을 확인할 수 있습니다.")
+        customer.bank.make_deposit(tx.id, tx.amount)
+        result = customer.service.confirm_deposit(tx.id)
+        require_result(result)
+        if result.code == "DEPOSIT_CONFIRMED": customer.event(tx.id, "DEPOSIT_CONFIRMED", "테스트 은행에서 입금이 확인됐어요")
+        return customer.view(customer.repo.find_by_id(tx.id), user["id"])
+
+
+@router.post("/transactions/{transaction_id}/waybill", dependencies=[Depends(csrf)])
+def waybill(transaction_id: str, body: WaybillInput, user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        tx = customer.transaction(transaction_id, user["id"])
+        require_role(tx, user["id"], "seller")
+        row = customer.db.execute("SELECT carrier,recipient_json FROM customer_details WHERE transaction_id=?", (tx.id,)).fetchone()
+        if tx.waybill_no == body.waybill_no and row[0] == body.carrier:
+            return customer.view(tx, user["id"])
+        if tx.status != S.DEPOSIT_CONFIRMED:
+            raise HTTPException(409, "입금 확인 후에만 운송장을 등록할 수 있습니다.")
+        if customer.db.execute("SELECT 1 FROM customer_shipments WHERE waybill_no=?", (body.waybill_no,)).fetchone():
+            raise HTTPException(409, "이미 등록된 운송장 번호입니다.")
+        recipient = json.loads(row[1])
+        customer.courier.add_shipment(body.waybill_no, recipient["name"])
+        require_result(customer.service.register_waybill(tx.id, user["id"], body.waybill_no))
+        customer.db.execute("UPDATE customer_details SET carrier=? WHERE transaction_id=?", (body.carrier, tx.id))
+        customer.event(tx.id, "WAYBILL_REGISTERED", "판매자가 테스트 운송장을 등록했어요")
+        return customer.view(customer.repo.find_by_id(tx.id), user["id"])
+
+
+@router.post("/transactions/{transaction_id}/confirm", dependencies=[Depends(csrf)])
+def confirm(transaction_id: str, body: Payload, user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        tx = customer.transaction(transaction_id, user["id"])
+        require_role(tx, user["id"], "buyer")
+        if tx.status == S.COMPLETED:
+            return customer.view(tx, user["id"])
+        result = customer.service.confirm_purchase(tx.id, user["id"])
+        require_result(result)
+        if result.status == S.COMPLETED: customer.event(tx.id, "COMPLETED", "구매확정 및 테스트 지급이 완료됐어요")
+        elif result.status == S.PAYOUT_PROCESSING: customer.event(tx.id, "PAYOUT_PROCESSING", "테스트 지급 결과를 확인하고 있어요")
+        return customer.view(customer.repo.find_by_id(tx.id), user["id"])
+
+
+@router.post("/transactions/{transaction_id}/cancel", dependencies=[Depends(csrf)])
+def cancel(transaction_id: str, body: Payload, user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        tx = customer.transaction(transaction_id, user["id"])
+        if tx.status == S.CANCELLED:
+            return customer.view(tx, user["id"])
+        result = customer.service.cancel_transaction(tx.id, user["id"])
+        require_result(result)
+        if result.status == S.CANCELLED:
+            label = "거래 취소 및 테스트 환불이 완료됐어요" if customer.bank.query_deposit(tx.id)["found"] else "거래가 취소됐어요"
+            customer.event(tx.id, "CANCELLED", label)
+        elif result.status == S.REFUND_PROCESSING: customer.event(tx.id, "REFUND_PROCESSING", "테스트 환불 결과를 확인하고 있어요")
+        return customer.view(customer.repo.find_by_id(tx.id), user["id"])
+
+
+def install_customer_api(app):
+    app.include_router(router)
+
+    @app.middleware("http")
+    async def customer_headers(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/customer"):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Vary"] = "Cookie"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+        return response

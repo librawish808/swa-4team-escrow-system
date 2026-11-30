@@ -1,0 +1,222 @@
+.main {
+  width: min(1080px, 100%);
+  margin-inline: auto;
+  padding-left: max(24px, env(safe-area-inset-left, 0px));
+  padding-right: max(24px, env(safe-area-inset-right, 0px));
+  color: var(--foreground);
+}
+
+.hero {
+  padding-block: clamp(56px, 9vw, 112px) 64px;
+}
+
+.heroContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+}
+
+.heroCopy {
+  min-width: 0;
+}
+
+.intro {
+  margin: 0 0 24px;
+  color: var(--muted-foreground);
+  font-size: 16px;
+}
+
+.hero h1 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(42px, 5vw, 68px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.065em;
+  word-break: keep-all;
+}
+
+.hero h1 span {
+  color: var(--ring);
+}
+
+.heroDescription {
+  margin: 28px 0;
+  color: var(--muted-foreground);
+  font-size: clamp(17px, 2vw, 20px);
+  line-height: 1.8;
+  word-break: keep-all;
+}
+
+.invitationNote {
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--muted-foreground);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.invitationNote {
+  margin: 16px 0 0;
+}
+
+.howSection,
+.faqSection {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: 64px;
+  border-top: 1px solid var(--border);
+  padding-block: 64px;
+  scroll-margin-top: 100px;
+}
+
+.sectionIntro h2 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -.04em;
+  line-height: 1.4;
+}
+
+.sectionIntro p {
+  margin: 16px 0 0;
+  color: var(--muted-foreground);
+  font-size: 16px;
+  line-height: 1.8;
+  word-break: keep-all;
+}
+
+.roleTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.journey {
+  animation: var(--motion-fade-name) var(--motion-panel) ease-out both;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 20px;
+  padding-block: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.journey li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.stepNumber {
+  padding-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.journey h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: -.025em;
+}
+
+.journey p,
+.faqList details p {
+  margin: 10px 0 0;
+  color: var(--muted-foreground);
+  font-size: 16px;
+  line-height: 1.8;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .heroContent {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+}
+
+.faqList details {
+  border-top: 1px solid var(--border);
+  padding-block: 8px;
+}
+
+.faqList details:first-child {
+  border-top: 0;
+}
+
+.faqList summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  color: var(--foreground);
+  font-size: 17px;
+  font-weight: 550;
+  line-height: 1.6;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faqList summary::-webkit-details-marker {
+  display: none;
+}
+
+.faqList summary svg {
+  flex-shrink: 0;
+  transition: transform var(--motion-control) ease-out;
+}
+
+.faqList details[open] summary svg {
+  transform: rotate(45deg);
+}
+
+.faqList summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.faqList details p {
+  margin: 0 0 16px;
+}
+
+.faqList details[open] p {
+  animation: var(--motion-fade-name) var(--motion-panel) ease-out both;
+}
+
+@media (max-width: 700px) {
+  .main {
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+  }
+
+  .hero {
+    padding-block: 48px;
+  }
+
+  .howSection,
+  .faqSection {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding-block: 40px;
+  }
+
+  .journey li {
+    gap: 16px;
+  }
+}

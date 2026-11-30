@@ -20,6 +20,8 @@ from app.external_ports import ExternalPort
 from app.repository import SqlTransactionRepository
 from app.runner import DeadlineRecoveryRunner
 from app.service import TransactionService
+from app.customer.api import install_customer_api
+from app.customer.store import CustomerStore
 
 
 def current_actor() -> int:
@@ -65,6 +67,7 @@ def create_app(
     actor_dependency=current_actor,
     *,
     database_path=None,
+    customer_database_path=None,
     carrier_delay_seconds=3.0,
 ) -> FastAPI:
     @asynccontextmanager
@@ -80,6 +83,17 @@ def create_app(
             MockBankPort(repository),
         )
         runner = DeadlineRecoveryRunner(qas01_service)
+        customer_path = customer_database_path or os.environ.get("CUSTOMER_DB_PATH")
+        if customer_path is None:
+            # Existing QAS tests inject their own database; keep customer startup
+            # recovery away from a developer's real customer database as well.
+            customer_path = (
+                ":memory:" if database_path == ":memory:" else f"{database_path}.customers"
+            ) if database_path is not None else str(
+                FilePath(__file__).resolve().parents[1] / "data" / "customer.sqlite3"
+            )
+        customer_store = CustomerStore(str(customer_path))
+        app.state.customer_store = customer_store
         app.state.service = qas01_service
         app.state.benchmark_lock = asyncio.Lock()
         await runner.start()
@@ -87,8 +101,10 @@ def create_app(
             yield
         finally:
             await runner.stop()
+            customer_store.close()
 
     app = FastAPI(title="Escrow transaction API", lifespan=lifespan)
+    install_customer_api(app)
 
     @app.exception_handler(service.TransactionConflict)
     async def conflict_handler(request, exc):
