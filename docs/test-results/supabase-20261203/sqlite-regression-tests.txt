@@ -1,0 +1,20 @@
+test_authentication_csrf_and_origin_are_enforced (tests.test_customer_api.CustomerApiTests.test_authentication_csrf_and_origin_are_enforced) ... ok
+test_concurrent_invitation_acceptance_has_one_winner (tests.test_customer_api.CustomerApiTests.test_concurrent_invitation_acceptance_has_one_winner) ... ok
+test_funded_cancellation_refunds_once_and_cannot_pay_out (tests.test_customer_api.CustomerApiTests.test_funded_cancellation_refunds_once_and_cannot_pay_out) ... ok
+test_invitation_limits_preview_and_allows_exactly_one_buyer (tests.test_customer_api.CustomerApiTests.test_invitation_limits_preview_and_allows_exactly_one_buyer) ... ok
+test_logout_revokes_old_session_and_login_rotates_csrf (tests.test_customer_api.CustomerApiTests.test_logout_revokes_old_session_and_login_rotates_csrf) ... ok
+test_restart_keeps_account_transaction_deposit_and_session (tests.test_customer_api.CustomerApiTests.test_restart_keeps_account_transaction_deposit_and_session) ... ok
+test_shipping_prevents_cancellation_and_buyer_cannot_ship (tests.test_customer_api.CustomerApiTests.test_shipping_prevents_cancellation_and_buyer_cannot_ship) ... ok
+test_two_users_complete_and_replay_purchase_without_second_transfer (tests.test_customer_api.CustomerApiTests.test_two_users_complete_and_replay_purchase_without_second_transfer) ... ok
+test_unrelated_user_cannot_see_or_change_transaction (tests.test_customer_api.CustomerApiTests.test_unrelated_user_cannot_see_or_change_transaction) ... ok
+test_validation_and_actor_spoofing_do_not_create_transactions (tests.test_customer_api.CustomerApiTests.test_validation_and_actor_spoofing_do_not_create_transactions) ... ok
+test_distinct_accounts_share_a_generous_proxy_budget (tests.test_customer_auth_limits.CustomerAuthLimitTests.test_distinct_accounts_share_a_generous_proxy_budget) ... ok
+test_customer_headers_preserve_stream_cookie_status_and_body (tests.test_customer_headers.CustomerHeaderTests.test_customer_headers_preserve_stream_cookie_status_and_body) ... ok
+test_other_paths_and_non_http_pass_through_without_wrappers (tests.test_customer_headers.CustomerHeaderTests.test_other_paths_and_non_http_pass_through_without_wrappers) ... ok
+test_https_signup_csrf_and_private_data_boundaries_survive (tests.test_public_demo.PublicDemoTests.test_https_signup_csrf_and_private_data_boundaries_survive) ... ok
+test_qas_docs_and_similar_prefixes_are_unreachable (tests.test_public_demo.PublicDemoTests.test_qas_docs_and_similar_prefixes_are_unreachable) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 1.379s
+
+OK

@@ -1,0 +1,17 @@
+{
+  "encoder_then_response": {
+    "iterations": 1000,
+    "wall_seconds": 0.20599336922168732,
+    "cpu_seconds": 0.20592655300000007
+  },
+  "direct_json_response": {
+    "iterations": 1000,
+    "wall_seconds": 0.061896391212940216,
+    "cpu_seconds": 0.061879343999999836
+  },
+  "pydantic_dict_json": {
+    "iterations": 1000,
+    "wall_seconds": 0.009529858827590942,
+    "cpu_seconds": 0.009534736999999849
+  }
+}

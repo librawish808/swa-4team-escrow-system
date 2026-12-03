@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-03T10:06:04.438258+00:00",
+  "customer_engine": "postgresql",
+  "schema": "escrow_customer",
+  "postgres_version": "17.12",
+  "verified_tls": true,
+  "table_rows": {
+    "transactions": 4,
+    "operation_claims": 3,
+    "customer_users": 7,
+    "customer_sessions": 11,
+    "customer_auth_attempts": 9,
+    "customer_details": 4,
+    "customer_events": 16,
+    "customer_deposits": 3,
+    "customer_transfers": 3,
+    "customer_shipments": 3
+  },
+  "schema_api_role_usage": {
+    "anon": false,
+    "authenticated": false,
+    "service_role": false
+  },
+  "test_schemas_remaining": [],
+  "old_sqlite_unchanged_after_new_postgres_transaction": true,
+  "old_sqlite_sha256": "dc06ff8d5494eff378b550dcc8807e11f5d6b7e9b794e08c01b0cef707a924af",
+  "new_browser_transaction_completed_with_one_transfer": true,
+  "secret_file_permissions": {
+    "supabase.json": "0o600",
+    "backend.env": "0o600",
+    "runtime/prod-ca-2021.crt": "0o600"
+  }
+}

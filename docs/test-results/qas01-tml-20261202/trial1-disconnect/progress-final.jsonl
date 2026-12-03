@@ -1,0 +1,5 @@
+{"at": "2026-12-02T04:48:29.613937+00:00", "receipts": {"PENDING": 348}, "holds": 0, "payouts": 0}
+{"at": "2026-12-02T04:49:14.614971+00:00", "receipts": {"PENDING": 939, "VALID": 60}, "holds": 0, "payouts": 0}
+{"at": "2026-12-02T04:49:59.616054+00:00", "receipts": {"PENDING": 879, "VALID": 120}, "holds": 999, "payouts": 1}
+{"at": "2026-12-02T04:50:44.617231+00:00", "receipts": {"PENDING": 819, "VALID": 180}, "holds": 999, "payouts": 1}
+{"at": "2026-12-02T04:51:29.618373+00:00", "receipts": {"PENDING": 759, "VALID": 240}, "holds": 999, "payouts": 1}

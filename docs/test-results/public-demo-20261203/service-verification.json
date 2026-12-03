@@ -1,0 +1,52 @@
+{
+  "host": "tml-server",
+  "user": "tmluser2",
+  "base": "/home/tmluser2/escrow-public-demo-20261203",
+  "public_url": "https://ace-marked-tigers-appears.trycloudflare.com",
+  "services": {
+    "escrow-public-demo-backend.service": {
+      "active": "active",
+      "enabled": "enabled"
+    },
+    "escrow-public-demo-frontend.service": {
+      "active": "active",
+      "enabled": "enabled"
+    },
+    "escrow-public-demo-tunnel.service": {
+      "active": "active",
+      "enabled": "enabled"
+    },
+    "escrow-public-demo-backup.timer": {
+      "active": "active",
+      "enabled": "enabled"
+    }
+  },
+  "linger": "yes",
+  "backend_health": {
+    "status": "ok",
+    "mode": "public-demo",
+    "real_payments": false
+  },
+  "listeners": [
+    "LISTEN 0      511        127.0.0.1:18100      0.0.0.0:*          ",
+    "LISTEN 0      2048       127.0.0.1:18101      0.0.0.0:*          "
+  ],
+  "permissions": {
+    "data": "0o700",
+    "backups": "0o700",
+    "backend.env": "0o600",
+    "data/customer.sqlite3": "0o600",
+    "data/qas.sqlite3": "0o600"
+  },
+  "source_hashes": {
+    "backend/app/public_demo.py": "c115a03e26ea47135c96447d709c81df7f63acee8aaaad6c6948e4f0ee7dd82c",
+    "frontend/app/layout.tsx": "763525a7ce29253e1c91df4fca11a1e1779522852e654e9951199edc4aecb0c9",
+    "frontend/next.config.ts": "6607cf57674760fa703fa1d78d0dda9fcc51a72834a7b3209438b70f3450317f",
+    "tools/public_demo/run_tunnel.py": "e255aeaf8f1a1669bfa8f94be2f02e7c802b38b9925be926192d811d9badef81",
+    "tools/public_demo/backup.py": "68aab4a518a166edd91be1cad900d30e15f3dd6f68d29e781374928ca7bc8c6a"
+  },
+  "host_reboot_tested": false,
+  "backup_result": "success",
+  "prior_load_test_http_status": "200",
+  "independent_python_runtime": "/home/tmluser2/escrow-public-demo-20261203/runtime/python-rootfs"
+}

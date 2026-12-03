@@ -1,0 +1,41 @@
+{
+  "source_sha256": {
+    "backend/app/customer/postgres.py": "d8fec888b68f48ef1df241438412989ea75d7f31ce36440fe950e7d976f5bb9a",
+    "backend/app/customer/migration.py": "a362b8d886664b5adfd368ec762b6923b6471aa571a023ffe44bb14a973a5e4d",
+    "backend/app/customer/store.py": "91dd93f07760bbbecf501cf06b96c42802a0cb1797ca356172d47a5df69ca44d",
+    "backend/app/customer/api.py": "2eb9c90286188fba4469aaba43c3205b92111b78d7c313191f43ed7d2873edef",
+    "backend/app/reliability/request_guard.py": "68ee42e69c99cdfb60ec3f7b5d63a0c3255c23d2bf156d2a0d1b4e9149f5f085",
+    "backend/app/main.py": "dea43e413191245cb3d6eb6658e1fdfebacdb8c1a585e94b5a4d0bd33316ee5e",
+    "backend/app/public_demo.py": "e7612d2eb3398f3f2afca7048b96b865b1d832b5a8b8aba6ab9b9e6c2d34682f",
+    "tools/public_demo/backup.py": "3e9cfc552b2ed2180b9467b0219ffce98ec6f9e63d94bd2819a791ea73b91dfb"
+  },
+  "latest_backup": "/home/tmluser2/escrow-public-demo-20261203/backups/20261203T100603310816Z",
+  "latest_manifest": {
+    "customer": {
+      "engine": "postgresql",
+      "schema": "escrow_customer",
+      "file": "customer-postgres.json.gz",
+      "sha256": "932fe25f37a990463bfda7b72a303d2714c1704707c08d4d49fe9e33b923ce08",
+      "snapshot": "repeatable-read, read-only",
+      "table_rows": {
+        "transactions": 4,
+        "operation_claims": 3,
+        "customer_users": 7,
+        "customer_sessions": 11,
+        "customer_auth_attempts": 9,
+        "customer_details": 4,
+        "customer_events": 16,
+        "customer_deposits": 3,
+        "customer_transfers": 3,
+        "customer_shipments": 3
+      }
+    },
+    "qas": {
+      "engine": "sqlite",
+      "file": "qas.sqlite3.gz",
+      "sha256": "bc0b0099b55bca36c1a87546178d9b3d3fe42d722fa1c2af07c697ce99a4d824",
+      "integrity": "ok"
+    }
+  },
+  "deployed_sources_match_local": true
+}

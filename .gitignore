@@ -10,14 +10,26 @@
 backend/data/
 **/.ruff_cache/
 **/.ty_cache/
+.pytest_cache/
 
 # 환경변수
 **/.env
 **/.env.*
 !**/.env.example
 
-# macOS
+# OS 및 편집기 임시 파일
 .DS_Store
+._*
+Thumbs.db
+*.swp
+*.swo
+~$*
 
+# 로컬 에이전트 도구 및 실행 상태
+/.agents/skills/
+.gjc/
+.omx/
+.omx-state-locks/
+.omx-state-locks.identity.json
 
 docs/artifacts/

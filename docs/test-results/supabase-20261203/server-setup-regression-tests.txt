@@ -1,0 +1,14 @@
+test_authenticated_credentials_survive_later_probe_failure_privately (test_configure_supabase.ConnectionCheckTests.test_authenticated_credentials_survive_later_probe_failure_privately) ... ok
+test_client_tls_passes_even_when_pooler_backend_leg_has_no_tls (test_configure_supabase.ConnectionCheckTests.test_client_tls_passes_even_when_pooler_backend_leg_has_no_tls) ... ok
+test_explicit_transaction_overrides_ignored_startup_options (test_configure_supabase.ConnectionCheckTests.test_explicit_transaction_overrides_ignored_startup_options) ... ok
+test_missing_version_has_clear_diagnostic (test_configure_supabase.ConnectionCheckTests.test_missing_version_has_clear_diagnostic) ... ok
+test_probe_failure_rolls_back_transaction (test_configure_supabase.ConnectionCheckTests.test_probe_failure_rolls_back_transaction) ... ok
+test_read_write_session_is_rejected (test_configure_supabase.ConnectionCheckTests.test_read_write_session_is_rejected) ... ok
+test_unencrypted_client_is_rejected_before_any_query (test_configure_supabase.ConnectionCheckTests.test_unencrypted_client_is_rejected_before_any_query) ... ok
+test_unexpected_error_never_prints_its_sensitive_message (test_configure_supabase.ConnectionCheckTests.test_unexpected_error_never_prints_its_sensitive_message) ... ok
+test_unexpected_probe_result_has_clear_diagnostic (test_configure_supabase.ConnectionCheckTests.test_unexpected_probe_result_has_clear_diagnostic) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+OK

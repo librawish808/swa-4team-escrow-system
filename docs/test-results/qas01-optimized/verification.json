@@ -1,0 +1,35 @@
+{
+  "evidence_checks": {
+    "fixture_1000_unique": true,
+    "client_1000_unique_matching_ids": true,
+    "all_http_202_no_retries": true,
+    "peak_client_inflight_1000": true,
+    "database_ids_match": true,
+    "requests_match_fixture_index": true,
+    "responses_match_committed_receipt_ids_and_times": true,
+    "all_receipts_timely": true,
+    "all_1000_carrier_checks_valid": true,
+    "all_first_holds_preserved": true,
+    "observer_1000_unique_matching_ids": true,
+    "observer_matches_audit": true,
+    "no_payout_or_transfer": true,
+    "invariants_pass": true,
+    "backup_integrity_ok": true,
+    "backup_counts_match": true,
+    "backup_hold_timestamps_match": true,
+    "backup_all_valid": true
+  },
+  "all_evidence_checks_passed": true,
+  "acceptance_1000_passed": true,
+  "common_deadline_200ms_passed": true,
+  "deadline_to_committed_hold_max_ms": 198.677,
+  "margin_to_200ms": 1.3230000000000075,
+  "observations_at_final_audit": "2026-11-30T21:38:15.250723+00:00",
+  "backup_counts": {
+    "transactions": 1000,
+    "receipts": 1000,
+    "operations": 0,
+    "mock_bank_transfers": 0
+  },
+  "scope": "One Mac-to-Oracle HTTP burst; mocked bank/carrier; one API process, four 3-second carrier workers. Not a repeated-load or production guarantee."
+}

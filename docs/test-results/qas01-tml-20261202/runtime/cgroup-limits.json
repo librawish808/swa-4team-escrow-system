@@ -1,0 +1,17 @@
+{
+  "/sys/fs/cgroup/user.slice/user-1002.slice/session-450195.scope": {
+    "cpu.max": "max 100000",
+    "memory.max": "max"
+  },
+  "/sys/fs/cgroup/user.slice/user-1002.slice": {
+    "cpu.max": "max 100000",
+    "memory.max": "max"
+  },
+  "/sys/fs/cgroup/user.slice": {
+    "cpu.max": "max 100000",
+    "memory.max": "max"
+  },
+  "/sys/fs/cgroup": {
+    "cpuset.cpus.effective": "0-31"
+  }
+}

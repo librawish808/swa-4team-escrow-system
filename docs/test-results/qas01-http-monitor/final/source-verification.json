@@ -1,0 +1,13 @@
+{
+  "backend/app/main.py": true,
+  "backend/app/waybill_writer.py": true,
+  "backend/app/customer/api.py": true,
+  "backend/app/service.py": true,
+  "backend/app/repository.py": true,
+  "backend/app/runner.py": true,
+  "backend/app/policy.py": true,
+  "tools/qas01/observe.py": true,
+  "tools/qas01/monitor.py": true,
+  "original_client_unchanged": true,
+  "docker_image_unchanged": true
+}

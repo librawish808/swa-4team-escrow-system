@@ -1,0 +1,9 @@
+{
+  "python": true,
+  "sqlite": true,
+  "packages": true,
+  "files": true,
+  "runtime_archive_sha256": "4aad9cb92e115fedd44e9577211c626de235f3f3dfd959965cf9d115fe4b4876",
+  "all_44_app_sources_match_oracle": true,
+  "package_freeze_exact_match": true
+}

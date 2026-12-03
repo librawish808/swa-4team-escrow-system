@@ -9,16 +9,25 @@ import sqlite3
 import uuid
 from typing import Literal
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from starlette.datastructures import MutableHeaders
 
-from ..transaction.models import TransactionStatus as S
 from ..transaction.models import InvalidTransition
+from ..transaction.models import TransactionStatus as S
 from ..transaction.repository import ConcurrentModificationError
-from .store import CustomerStore, SESSION_SECONDS, digest, now, password_hash, password_matches
+from .store import (
+    SESSION_SECONDS,
+    CustomerStore,
+    digest,
+    now,
+    password_hash,
+    password_matches,
+)
 
 COOKIE = "escrow_customer_session"
 DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
@@ -32,7 +41,8 @@ class CustomerRoute(APIRoute):
                 return await original(request)
             except RequestValidationError:
                 return JSONResponse(status_code=422, content={"detail": "입력 형식을 확인하세요. 필수 항목과 글자 수, 금액을 확인해 주세요."})
-            except (ConcurrentModificationError, InvalidTransition, sqlite3.IntegrityError):
+            except (ConcurrentModificationError, InvalidTransition, sqlite3.IntegrityError,
+                    psycopg.IntegrityError, psycopg.errors.SerializationFailure, psycopg.errors.DeadlockDetected):
                 return JSONResponse(status_code=409, content={"detail": "거래가 변경되었습니다. 현재 상태를 확인한 뒤 다시 시도하세요."})
             except sqlite3.OperationalError:
                 return JSONResponse(status_code=503, content={"detail": "저장 결과를 확인할 수 없습니다. 잠시 후 거래 상태를 새로고침해 주세요."})
@@ -334,14 +344,25 @@ def cancel(transaction_id: str, body: Payload, user=Depends(actor), customer=Dep
         return customer.view(customer.repo.find_by_id(tx.id), user["id"])
 
 
+class CustomerHeadersMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/customer"):
+            return await self.app(scope, receive, send)
+
+        async def customer_headers(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers["Vary"] = "Cookie"
+                headers["X-Content-Type-Options"] = "nosniff"
+            await send(message)
+
+        await self.app(scope, receive, customer_headers)
+
+
 def install_customer_api(app):
     app.include_router(router)
-
-    @app.middleware("http")
-    async def customer_headers(request: Request, call_next):
-        response = await call_next(request)
-        if request.url.path.startswith("/api/customer"):
-            response.headers["Cache-Control"] = "no-store"
-            response.headers["Vary"] = "Cookie"
-            response.headers["X-Content-Type-Options"] = "nosniff"
-        return response
+    app.add_middleware(CustomerHeadersMiddleware)

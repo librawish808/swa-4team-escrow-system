@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-03T10:04:39.207Z",
+  "existing_session_authenticated": true,
+  "complete_transaction_unchanged": true,
+  "transaction_id": "f94c0b82-31b8-4374-9b16-ee473b7ae0a6",
+  "status": "COMPLETED",
+  "backend_restart_preserves_session_and_transaction": true
+}

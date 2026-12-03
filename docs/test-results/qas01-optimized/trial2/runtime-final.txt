@@ -1,0 +1,23 @@
+image=sha256:75167485feb88262a3fe2a0c2956e0b94ab629f2c8c971a7643223529a2a3821 args=["tools.observe:app","--host","0.0.0.0","--port","8000","--workers","1","--backlog","2048","--no-access-log"] memory=0 nanocpus=0 ulimits=[{"Hard":8192,"Name":"nofile","Soft":8192}]
+Python 3.12.16
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+dnspython==2.9.2
+email-validator==2.4.0
+fastapi==0.165.0
+h11==0.16.0
+idna==3.20
+opentelemetry-api==1.45.2
+psycopg==3.3.9
+psycopg-binary==3.3.9
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-dotenv==1.2.4
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.54.0
+CONTAINER ID   NAME                    CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O         PIDS
+21f59e8a4c9d   escrow-qas01-20261201   4.58%     101.2MiB / 952.2MiB   10.63%    809kB / 1.19MB   6.49MB / 69.8MB   47

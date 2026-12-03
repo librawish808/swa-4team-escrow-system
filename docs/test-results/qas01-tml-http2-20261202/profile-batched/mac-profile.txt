@@ -1,0 +1,90 @@
+Wed Dec  2 15:05:57 2026    docs/test-results/qas01-tml-http2-20261202/profile-batched/mac.prof
+
+         20824523 function calls (20461554 primitive calls) in 3.635 seconds
+
+   Ordered by: internal time
+   List reduced from 2939 to 35 due to restriction <35>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     8397    0.247    0.000    2.123    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/tools/qas01/pool.py:45(_assign_requests_to_connections)
+   193502    0.207    0.000    0.665    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/anyio/abc/_sockets.py:143(extra_attributes)
+     8397    0.168    0.000    1.287    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/tools/qas01/pool.py:12(expired_connections)
+     8397    0.153    0.000    0.153    0.000 {method 'poll' of 'select.poll' objects}
+    84861    0.145    0.000    0.483    0.000 <frozen importlib._bootstrap_external>:1597(find_spec)
+    85638    0.117    0.000    0.117    0.000 {built-in method posix.stat}
+   424639    0.104    0.000    0.176    0.000 <frozen importlib._bootstrap_external>:126(_path_join)
+  4142945    0.101    0.000    0.101    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_async/connection_pool.py:39(is_queued)
+   193536    0.091    0.000    0.091    0.000 {method 'getpeername' of '_socket.socket' objects}
+   580472    0.060    0.000    0.148    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:1415(_raw_socket)
+   193502    0.058    0.000    0.790    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/anyio/_core/_typedattr.py:67(extra)
+   580472    0.057    0.000    0.088    0.000 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/transports.py:19(get_extra_info)
+1178780/1158760    0.053    0.000    0.065    0.000 {built-in method builtins.isinstance}
+     3641    0.046    0.000    0.046    0.000 {method 'control' of 'select.kqueue' objects}
+   851877    0.041    0.000    0.041    0.000 {method 'rstrip' of 'str' objects}
+   694906    0.040    0.000    0.040    0.000 {method 'get' of 'dict' objects}
+   386936    0.039    0.000    0.060    0.000 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/trsock.py:56(fileno)
+      300    0.039    0.000    0.039    0.000 {method 'read' of '_io.BufferedReader' objects}
+   193502    0.038    0.000    0.828    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_backends/anyio.py:82(get_extra_info)
+    17183    0.036    0.000    0.535    0.000 <frozen importlib._bootstrap_external>:1495(_get_spec)
+   544072    0.036    0.000    0.036    0.000 {method 'append' of 'list' objects}
+   193672    0.034    0.000    0.079    0.000 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/socket.py:100(_intenum_converter)
+   193604    0.034    0.000    0.113    0.000 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/socket.py:517(family)
+   441939    0.034    0.000    0.034    0.000 {method 'join' of 'str' objects}
+386245/120189    0.033    0.000    0.054    0.000 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/json/encoder.py:334(_iterencode_dict)
+   193502    0.032    0.000    0.048    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/anyio/_core/_sockets.py:846(convert_ipv6_sockaddr)
+    17216    0.029    0.000    0.603    0.000 <frozen importlib._bootstrap>:1240(_find_spec)
+   193921    0.028    0.000    0.045    0.000 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/enum.py:720(__call__)
+   251844    0.028    0.000    0.040    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_async/connection.py:197(is_closed)
+   194552    0.027    0.000    0.044    0.000 <frozen importlib._bootstrap>:645(parent)
+   298295    0.024    0.000    0.024    0.000 {method 'rpartition' of 'str' objects}
+17256/16883    0.023    0.000    0.888    0.000 <frozen importlib._bootstrap>:1349(_find_and_load)
+   387040    0.022    0.000    0.022    0.000 {method 'fileno' of '_socket.socket' objects}
+    17340    0.021    0.000    0.065    0.000 <frozen importlib._bootstrap>:304(acquire)
+   193502    0.021    0.000    0.112    0.000 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/trsock.py:76(getpeername)
+
+
+Wed Dec  2 15:05:57 2026    docs/test-results/qas01-tml-http2-20261202/profile-batched/mac.prof
+
+         20824523 function calls (20461554 primitive calls) in 3.635 seconds
+
+   Ordered by: cumulative time
+   List reduced from 2939 to 35 due to restriction <35>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    410/1    0.004    0.000    3.636    3.636 {built-in method builtins.exec}
+        1    0.000    0.000    3.636    3.636 tools/qas01/client.py:1(<module>)
+        1    0.000    0.000    3.522    3.522 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/runners.py:160(run)
+        3    0.000    0.000    3.522    1.174 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/base_events.py:655(run_until_complete)
+        3    0.000    0.000    3.522    1.174 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/base_events.py:631(run_forever)
+        1    0.000    0.000    3.522    3.522 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/runners.py:86(run)
+     1351    0.012    0.000    3.521    0.003 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/base_events.py:1922(_run_once)
+    23464    0.006    0.000    3.457    0.000 /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/events.py:86(_run)
+    23464    0.010    0.000    3.451    0.000 {method 'run' of '_contextvars.Context' objects}
+    20865    0.006    0.000    3.298    0.000 tools/qas01/client.py:51(request)
+    19871    0.004    0.000    3.294    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_client.py:1485(request)
+    19865    0.004    0.000    3.281    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_client.py:1838(post)
+    19871    0.004    0.000    3.167    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_client.py:1594(send)
+    18795    0.004    0.000    2.754    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_client.py:1645(_send_handling_auth)
+    18795    0.003    0.000    2.747    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_client.py:1679(_send_handling_redirects)
+    18795    0.006    0.000    2.744    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_client.py:1717(_send_single_request)
+    18795    0.007    0.000    2.678    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_transports/default.py:374(handle_async_request)
+    18795    0.019    0.000    2.651    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_async/connection_pool.py:199(handle_async_request)
+     8397    0.247    0.000    2.123    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/tools/qas01/pool.py:45(_assign_requests_to_connections)
+     8397    0.168    0.000    1.287    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/tools/qas01/pool.py:12(expired_connections)
+17256/16883    0.023    0.000    0.888    0.000 <frozen importlib._bootstrap>:1349(_find_and_load)
+   193502    0.038    0.000    0.828    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_backends/anyio.py:82(get_extra_info)
+   193502    0.058    0.000    0.790    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/anyio/_core/_typedattr.py:67(extra)
+    16864    0.011    0.000    0.766    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_synchronization.py:22(current_async_library)
+17220/16876    0.012    0.000    0.738    0.000 <frozen importlib._bootstrap>:1304(_find_and_load_unlocked)
+   193502    0.207    0.000    0.665    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/anyio/abc/_sockets.py:143(extra_attributes)
+    17216    0.029    0.000    0.603    0.000 <frozen importlib._bootstrap>:1240(_find_spec)
+    17183    0.004    0.000    0.540    0.000 <frozen importlib._bootstrap_external>:1524(find_spec)
+    17183    0.036    0.000    0.535    0.000 <frozen importlib._bootstrap_external>:1495(_get_spec)
+    84861    0.145    0.000    0.483    0.000 <frozen importlib._bootstrap_external>:1597(find_spec)
+     9399    0.006    0.000    0.438    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_synchronization.py:198(__init__)
+     8432    0.006    0.000    0.423    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_async/connection_pool.py:341(_close_connections)
+     2077    0.002    0.000    0.406    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_models.py:974(aread)
+     3078    0.004    0.000    0.403    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpx/_models.py:982(aiter_bytes)
+     7396    0.002    0.000    0.399    0.000 /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/.venv/lib/python3.12/site-packages/httpcore/_async/connection_pool.py:23(assign_to_connection)
+
+

@@ -7,21 +7,22 @@ from datetime import timedelta
 from pathlib import Path as FilePath
 from typing import Annotated
 
+import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
-import psycopg
 
 from app import transaction_service as service
 from app.adapters import MockBankPort, MockDeliveryPort
 from app.benchmark import run_qas01, run_qas01_stress
+from app.customer.api import install_customer_api
+from app.customer.store import CustomerStore
 from app.domain import DomainError
 from app.external_ports import ExternalPort
 from app.repository import SqlTransactionRepository
 from app.runner import DeadlineRecoveryRunner
 from app.service import TransactionService
-from app.customer.api import install_customer_api
-from app.customer.store import CustomerStore
+from app.waybill_writer import WaybillWriter
 
 
 def current_actor() -> int:
@@ -68,6 +69,8 @@ def create_app(
     *,
     database_path=None,
     customer_database_path=None,
+    customer_postgres_config=None,
+    customer_postgres_schema=None,
     carrier_delay_seconds=3.0,
 ) -> FastAPI:
     @asynccontextmanager
@@ -88,19 +91,46 @@ def create_app(
             # Existing QAS tests inject their own database; keep customer startup
             # recovery away from a developer's real customer database as well.
             customer_path = (
-                ":memory:" if database_path == ":memory:" else f"{database_path}.customers"
-            ) if database_path is not None else str(
-                FilePath(__file__).resolve().parents[1] / "data" / "customer.sqlite3"
+                (
+                    ":memory:"
+                    if database_path == ":memory:"
+                    else f"{database_path}.customers"
+                )
+                if database_path is not None
+                else str(
+                    FilePath(__file__).resolve().parents[1]
+                    / "data"
+                    / "customer.sqlite3"
+                )
             )
-        customer_store = CustomerStore(str(customer_path))
+        postgres_config = customer_postgres_config or (
+            os.environ.get("CUSTOMER_POSTGRES_CONFIG")
+            if customer_database_path is None and database_path is None
+            else None
+        )
+        if postgres_config:
+            from app.customer.postgres import (
+                PostgresTransactionRepository,
+                load_settings,
+            )
+
+            customer_store = CustomerStore(repository=PostgresTransactionRepository(
+                load_settings(postgres_config),
+                schema=customer_postgres_schema or os.environ.get("CUSTOMER_POSTGRES_SCHEMA", "escrow_customer"),
+            ))
+        else:
+            customer_store = CustomerStore(str(customer_path))
         app.state.customer_store = customer_store
         app.state.service = qas01_service
         app.state.benchmark_lock = asyncio.Lock()
+        app.state.waybill_writer = WaybillWriter()
         await runner.start()
         try:
             yield
         finally:
+            await app.state.waybill_writer.close()
             await runner.stop()
+            repository.close()
             customer_store.close()
 
     app = FastAPI(title="Escrow transaction API", lifespan=lifespan)
@@ -205,12 +235,22 @@ def create_app(
         )
 
     @app.post("/api/transactions/{transaction_id}/return-waybills", status_code=202)
-    def register_waybill(transaction_id: str, body: ReturnWaybill, request: Request):
+    async def register_waybill(
+        transaction_id: str, body: ReturnWaybill, request: Request
+    ):
         qas01_service = request.app.state.service
-        qas01_service.register_return_waybill(
-            transaction_id, body.actor_id, body.request_id, body.waybill_no
-        )
-        return qas01_service.get_transaction_status(transaction_id, body.actor_id)
+
+        def accept_and_encode():
+            result = qas01_service.register_return_waybill_and_get_status(
+                transaction_id, body.actor_id, body.request_id, body.waybill_no
+            )
+            # The service already returns JSON primitives. Encode once in the
+            # worker instead of recursively walking them again on the event loop.
+            return JSONResponse(status_code=202, content=result)
+
+        # Amortize executor handoffs; each callback still commits independently
+        # and reads the server clock only after acquiring its SQLite write lock.
+        return await request.app.state.waybill_writer.submit(accept_and_encode)
 
     @app.post("/api/demo/transactions/{transaction_id}/arrive")
     def mock_return_arrival(transaction_id: str, request: Request):
@@ -241,6 +281,6 @@ app = create_app()
 
 
 # QAS-03 가용성·장애 복구 데모 API (/api/qas-03/...)
-from .qas03_api import router as qas03_router  # noqa: E402
+from .qas03_api import router as qas03_router
 
 app.include_router(qas03_router)

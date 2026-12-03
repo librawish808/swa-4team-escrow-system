@@ -4,10 +4,13 @@ Persistence only: all business policy decisions are delegated to PolicyControlle
 """
 
 import sqlite3
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from datetime import timedelta
 from pathlib import Path
+from queue import Empty, Full, LifoQueue
+from threading import RLock
 from uuid import uuid4
+from weakref import finalize
 
 from .domain import (
     Action,
@@ -27,6 +30,11 @@ from .policy import DeadlinePolicy, PolicyController
 class SqlTransactionRepository:
     def __init__(self, path: str):
         self.path = path
+        self._write_lock = RLock()
+        self._pool_lock = RLock()
+        self._closed = False
+        self._connections = LifoQueue(maxsize=64)
+        self._finalizer = finalize(self, self._close_connections, self._connections)
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(path, isolation_level=None)) as db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -36,7 +44,8 @@ class SqlTransactionRepository:
                     id TEXT PRIMARY KEY, seller_id TEXT NOT NULL, buyer_id TEXT NOT NULL,
                     amount INTEGER NOT NULL CHECK(amount > 0),
                     return_notice_published_at TEXT NOT NULL, deadline TEXT NOT NULL,
-                    version INTEGER NOT NULL DEFAULT 0, hold_decided_at TEXT
+                    version INTEGER NOT NULL DEFAULT 0, hold_decided_at TEXT,
+                    deadline_evaluated_version INTEGER
                 );
                 CREATE TABLE IF NOT EXISTS receipts (
                     id TEXT PRIMARY KEY, transaction_id TEXT NOT NULL REFERENCES transactions(id),
@@ -63,31 +72,79 @@ class SqlTransactionRepository:
                     transaction_id TEXT NOT NULL REFERENCES transactions(id),
                     at TEXT NOT NULL, message TEXT NOT NULL
                 );
+                CREATE INDEX IF NOT EXISTS events_transaction ON events(transaction_id, sequence);
+                CREATE INDEX IF NOT EXISTS transactions_deadline ON transactions(deadline);
             """)
             op_columns = {
-                row[1]
-                for row in db.execute("PRAGMA table_info(operations)").fetchall()
+                row[1] for row in db.execute("PRAGMA table_info(operations)").fetchall()
             }
             if "lease_token" not in op_columns:
                 db.execute("ALTER TABLE operations ADD COLUMN lease_token TEXT")
             if "lease_until" not in op_columns:
                 db.execute("ALTER TABLE operations ADD COLUMN lease_until TEXT")
+            tx_columns = {r[1] for r in db.execute("PRAGMA table_info(transactions)")}
+            if "deadline_evaluated_version" not in tx_columns:
+                db.execute(
+                    "ALTER TABLE transactions ADD COLUMN deadline_evaluated_version INTEGER"
+                )
 
-    @contextmanager
-    def connection(self, *, write=False):
-        db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
+    @staticmethod
+    def _close_connections(connections):
+        while True:
+            try:
+                connections.get_nowait().close()
+            except Empty:
+                return
+
+    def close(self):
+        with self._pool_lock:
+            self._closed = True
+            self._finalizer()
+
+    def _acquire_connection(self):
+        with self._pool_lock:
+            if self._closed:
+                raise RuntimeError("Repository is closed")
+            try:
+                return self._connections.get_nowait()
+            except Empty:
+                pass
+        db = sqlite3.connect(
+            self.path, timeout=5, isolation_level=None, check_same_thread=False
+        )
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA synchronous=NORMAL")
-        try:
-            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            yield db
-            db.commit()
-        except BaseException:
-            db.rollback()
-            raise
-        finally:
-            db.close()
+        return db
+
+    @contextmanager
+    def write_sequence(self):
+        """Keep a local write and its response read in one scheduling turn."""
+        with self._write_lock:
+            yield
+
+    @contextmanager
+    def connection(self, *, write=False):
+        # Queue local writers before asking SQLite for its single write lock.
+        # A checked-out connection belongs exclusively to this transaction.
+        with self._write_lock if write else nullcontext():
+            db = self._acquire_connection()
+            try:
+                db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                yield db
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
+            finally:
+                with self._pool_lock:
+                    if self._closed:
+                        db.close()
+                    else:
+                        try:
+                            self._connections.put_nowait(db)
+                        except Full:
+                            db.close()
 
     @staticmethod
     def event(db, transaction_id, now, message):
@@ -219,49 +276,134 @@ class SqlTransactionRepository:
             current = self._snapshot(db, snapshot["id"])
             if current["version"] != snapshot["version"]:
                 return False
-            if current["operations"] or decision == Decision.WAIT:
-                return True
-            if decision == Decision.HOLD:
-                if current["hold_decided_at"] is None and DeadlinePolicy.is_due(
+            self._apply_decision(db, current, decision, now)
+            return True
+
+    def _apply_decision(self, db, current, decision, now):
+        if current["operations"] or decision == Decision.WAIT:
+            return
+        if decision == Decision.HOLD:
+            if current["hold_decided_at"] is None and DeadlinePolicy.is_due(
+                now, instant(current["deadline"])
+            ):
+                db.execute(
+                    """UPDATE transactions SET hold_decided_at=?, version=version+1,
+                    deadline_evaluated_version=version+1 WHERE id=?""",
+                    (timestamp(now), current["id"]),
+                )
+                self.event(
+                    db,
+                    current["id"],
+                    now,
+                    "만료 작업: 기한 내 접수 확인 · 지급 보류 유지",
+                )
+            elif DeadlinePolicy.is_due(now, instant(current["deadline"])):
+                db.execute(
+                    "UPDATE transactions SET deadline_evaluated_version=version WHERE id=?",
+                    (current["id"],),
+                )
+            return
+        recipient = (
+            current["seller_id"] if decision == Decision.PAYOUT else current["buyer_id"]
+        )
+        db.execute(
+            """INSERT INTO operations
+                (request_key, transaction_id, kind, recipient_id, amount) VALUES (?, ?, ?, ?, ?)""",
+            (
+                f"principal:{current['id']}",
+                current["id"],
+                decision,
+                recipient,
+                current["amount"],
+            ),
+        )
+        db.execute(
+            "UPDATE transactions SET version=version+1 WHERE id=?", (current["id"],)
+        )
+        message = (
+            "기한 만료 · 판매자 지급 지시"
+            if decision == Decision.PAYOUT
+            else "반품 도착 확인 · 구매자 환불 지시"
+        )
+        self.event(db, current["id"], now, message)
+
+    def evaluate_due_deadlines(self, now, policy, limit=1000):
+        # Current state and policy decisions share one bounded write transaction;
+        # no writer can insert a receipt between the read and financial decision.
+        decisions = []
+        with self.connection(write=True) as db:
+            rows = [
+                dict(r)
+                for r in db.execute(
+                    """SELECT * FROM transactions t WHERE deadline<=?
+                AND (deadline_evaluated_version IS NULL OR deadline_evaluated_version<>version)
+                AND NOT EXISTS(SELECT 1 FROM operations o WHERE o.transaction_id=t.id)
+                ORDER BY deadline, id LIMIT ?""",
+                    (timestamp(now), limit),
+                )
+            ]
+            snapshots: dict[str, dict] = {
+                r["id"]: {**r, "receipts": [], "operations": [], "events": []}
+                for r in rows
+            }
+            if snapshots:
+                placeholders = ",".join("?" for _ in snapshots)
+                ids = tuple(snapshots)
+                # Bulk-load the same policy snapshots; the write transaction
+                # guarantees the selected transactions still have no operation.
+                for r in db.execute(
+                    f"SELECT * FROM receipts WHERE transaction_id IN ({placeholders}) "
+                    "ORDER BY received_at, rowid",
+                    ids,
+                ):
+                    snapshots[r["transaction_id"]]["receipts"].append(dict(r))
+                for r in db.execute(
+                    f"SELECT transaction_id, at, message FROM events "
+                    f"WHERE transaction_id IN ({placeholders}) ORDER BY sequence",
+                    ids,
+                ):
+                    snapshots[r["transaction_id"]]["events"].append(
+                        {"at": r["at"], "message": r["message"]}
+                    )
+            first_holds = []
+            hold_events = []
+            evaluated_holds = []
+            decided_at = timestamp(now)
+            for transaction_id, current in snapshots.items():
+                decision = policy.evaluate_return_deadline(current, now).metadata[
+                    "decision"
+                ]
+                if decision == Decision.HOLD and DeadlinePolicy.is_due(
                     now, instant(current["deadline"])
                 ):
-                    db.execute(
-                        "UPDATE transactions SET hold_decided_at=?, version=version+1 WHERE id=?",
-                        (timestamp(now), current["id"]),
-                    )
-                    self.event(
-                        db,
-                        current["id"],
-                        now,
-                        "만료 작업: 기한 내 접수 확인 · 지급 보류 유지",
-                    )
-                return True
-            recipient = (
-                current["seller_id"]
-                if decision == Decision.PAYOUT
-                else current["buyer_id"]
+                    if current["hold_decided_at"] is None:
+                        first_holds.append((decided_at, transaction_id))
+                        hold_events.append(
+                            (
+                                transaction_id,
+                                decided_at,
+                                "만료 작업: 기한 내 접수 확인 · 지급 보류 유지",
+                            )
+                        )
+                    else:
+                        evaluated_holds.append((transaction_id,))
+                else:
+                    self._apply_decision(db, current, decision, now)
+                decisions.append((transaction_id, decision))
+            db.executemany(
+                """UPDATE transactions SET hold_decided_at=?, version=version+1,
+                deadline_evaluated_version=version+1 WHERE id=?""",
+                first_holds,
             )
-            db.execute(
-                """INSERT INTO operations
-                (request_key, transaction_id, kind, recipient_id, amount) VALUES (?, ?, ?, ?, ?)""",
-                (
-                    f"principal:{current['id']}",
-                    current["id"],
-                    decision,
-                    recipient,
-                    current["amount"],
-                ),
+            db.executemany(
+                "INSERT INTO events(transaction_id, at, message) VALUES (?, ?, ?)",
+                hold_events,
             )
-            db.execute(
-                "UPDATE transactions SET version=version+1 WHERE id=?", (current["id"],)
+            db.executemany(
+                "UPDATE transactions SET deadline_evaluated_version=version WHERE id=?",
+                evaluated_holds,
             )
-            message = (
-                "기한 만료 · 판매자 지급 지시"
-                if decision == Decision.PAYOUT
-                else "반품 도착 확인 · 구매자 환불 지시"
-            )
-            self.event(db, current["id"], now, message)
-            return True
+        return decisions
 
     def find_due_deadlines(self, now):
         with self.connection() as db:
@@ -269,6 +411,7 @@ class SqlTransactionRepository:
                 r[0]
                 for r in db.execute(
                     """SELECT id FROM transactions t WHERE deadline<=?
+                AND (deadline_evaluated_version IS NULL OR deadline_evaluated_version<>version)
                 AND NOT EXISTS(SELECT 1 FROM operations o WHERE o.transaction_id=t.id)""",
                     (timestamp(now),),
                 )
