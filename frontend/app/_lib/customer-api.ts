@@ -1,4 +1,11 @@
 import { getSupabaseAccessToken } from "./supabase-client";
+import {
+  notifyCustomerSessionChanged,
+  registerSessionCacheInvalidator,
+  subscribeCustomerSessionChanges,
+} from "./session-events";
+
+export { notifyCustomerSessionChanged, subscribeCustomerSessionChanges };
 
 export type CustomerUser = { id: string; name: string; email: string };
 export type CustomerSession = { user: CustomerUser | null; csrf_token: string; auth_method?: string };
@@ -43,10 +50,16 @@ async function send<T>(path: string, body?: unknown, csrf?: string, signal?: Abo
   return data as T;
 }
 let sessionInFlight: Promise<CustomerSession> | null = null;
+registerSessionCacheInvalidator(() => {
+  sessionInFlight = null;
+});
 export function getCustomerSession(signal?: AbortSignal): Promise<CustomerSession> {
   if (signal?.aborted) return Promise.reject(signal.reason);
   if (!sessionInFlight) {
-    sessionInFlight = send<CustomerSession>("/session").finally(() => { sessionInFlight = null; });
+    const pending = send<CustomerSession>("/session").finally(() => {
+      if (sessionInFlight === pending) sessionInFlight = null;
+    });
+    sessionInFlight = pending;
   }
   const pending = sessionInFlight;
   if (!signal) return pending;
@@ -67,17 +80,6 @@ export async function customerRequest<T>(path: string, body?: unknown, signal?: 
     throw new CustomerApiError("로그인 계정이 변경됐습니다. 현재 계정을 확인하고 다시 시도해 주세요.", 409);
   }
   return send<T>(path, payload, session?.csrf_token, requestSignal);
-}
-const sessionMarkerKey = "escrow-session-change";
-export function notifyCustomerSessionChanged() {
-  window.dispatchEvent(new CustomEvent("customer-session-changed"));
-  try { localStorage.setItem(sessionMarkerKey, crypto.randomUUID()); } catch { /* Same-tab updates still work without storage. */ }
-}
-export function subscribeCustomerSessionChanges(listener: () => void): () => void {
-  const onStorage = (event: StorageEvent) => { if (event.key === sessionMarkerKey) listener(); };
-  window.addEventListener("customer-session-changed", listener);
-  window.addEventListener("storage", onStorage);
-  return () => { window.removeEventListener("customer-session-changed", listener); window.removeEventListener("storage", onStorage); };
 }
 export function safeCustomerNext(value: string | null): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || /[\\\x00-\x20]/.test(value)) return "/transactions";

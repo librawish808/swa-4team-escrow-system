@@ -217,7 +217,9 @@ class CustomerStore:
         row = self.db.execute("SELECT id,name,email FROM customer_users WHERE id=?", (user_id,)).fetchone()
         return {"id": row[0], "name": row[1], "email": row[2]} if row else None
 
-    def resolve_supabase_user(self, subject: str, email: str, name: str) -> dict:
+    def resolve_supabase_user(
+        self, subject: str, email: str, name: str, *, email_verified: bool = False
+    ) -> dict:
         row = self.db.execute(
             "SELECT user_id FROM customer_auth_identities WHERE provider=? AND subject=?",
             ("supabase", subject),
@@ -232,6 +234,11 @@ class CustomerStore:
             (normalized_email,),
         ).fetchone()
         if existing:
+            if not email_verified:
+                raise HTTPException(
+                    403,
+                    "기존 계정과 연동하려면 이메일 인증이 필요합니다.",
+                )
             self.db.execute(
                 "INSERT INTO customer_auth_identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
                 ("supabase", subject, existing[0], now()),

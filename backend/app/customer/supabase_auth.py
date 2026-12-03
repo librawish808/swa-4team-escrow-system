@@ -106,7 +106,10 @@ class SupabaseAuthVerifier:
 
     @property
     def enabled(self) -> bool:
-        return bool(self.jwks_url or self.supabase_url or self._jwks_loader is not None)
+        return bool(
+            self.issuer
+            and (self.jwks_url or self.supabase_url or self._jwks_loader is not None)
+        )
 
     def public_config(self) -> dict[str, Any]:
         return {
@@ -175,14 +178,16 @@ class SupabaseAuthVerifier:
                 self._fetched_at is None
                 or (now - self._fetched_at) >= self._cache_ttl_seconds
             )
+            cooldown_elapsed = (
+                self._last_refresh_attempt is None
+                or (now - self._last_refresh_attempt)
+                >= self._refresh_cooldown_seconds
+            )
             if expired:
+                if not cooldown_elapsed:
+                    raise SupabaseAuthError("JWKS refresh is in cooldown")
                 self._refresh_keys_locked()
             elif kid and kid not in self._keys:
-                cooldown_elapsed = (
-                    self._last_refresh_attempt is None
-                    or (now - self._last_refresh_attempt)
-                    >= self._refresh_cooldown_seconds
-                )
                 if cooldown_elapsed:
                     self._refresh_keys_locked()
 
@@ -215,10 +220,9 @@ class SupabaseAuthVerifier:
         decode_kwargs: dict[str, Any] = {
             "algorithms": ["ES256", "RS256"],
             "audience": self.audience,
-            "options": {"require": ["exp", "sub"]},
+            "issuer": self.issuer,
+            "options": {"require": ["exp", "sub", "iss"]},
         }
-        if self.issuer:
-            decode_kwargs["issuer"] = self.issuer
 
         try:
             claims = jwt.decode(token, signing_key, **decode_kwargs)
@@ -257,7 +261,9 @@ class SupabaseAuthVerifier:
             name = "회원"
 
         raw_verified = user_metadata.get("email_verified")
-        email_verified = True if raw_verified is None else bool(raw_verified)
+        if raw_verified is None:
+            raw_verified = claims.get("email_verified")
+        email_verified = raw_verified is True
 
         return SupabaseIdentity(
             subject=subject,

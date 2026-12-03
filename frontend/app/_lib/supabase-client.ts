@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { notifyCustomerSessionChanged } from "./customer-api";
+import { notifyCustomerSessionChanged } from "./session-events";
 
 export type SupabasePublicConfig = {
   supabase_enabled: boolean;
@@ -56,13 +56,16 @@ export async function getSupabaseConfig(signal?: AbortSignal): Promise<SupabaseP
   }
 
   if (!configPromise) {
-    configPromise = fetch("/api/customer/auth/config", {
+    const pending = fetch("/api/customer/auth/config", {
       credentials: "same-origin",
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     })
       .then(async (response) => {
-        if (!response.ok) return DISABLED_CONFIG;
+        if (!response.ok) {
+          if (configPromise === pending) configPromise = null;
+          return DISABLED_CONFIG;
+        }
         const data = (await response.json().catch(() => null)) as Partial<SupabasePublicConfig> | null;
         if (!data?.supabase_enabled || !data.supabase_url || !data.supabase_anon_key) {
           return DISABLED_CONFIG;
@@ -78,7 +81,11 @@ export async function getSupabaseConfig(signal?: AbortSignal): Promise<SupabaseP
             : [],
         };
       })
-      .catch(() => DISABLED_CONFIG);
+      .catch(() => {
+        if (configPromise === pending) configPromise = null;
+        return DISABLED_CONFIG;
+      });
+    configPromise = pending;
   }
 
   return withAbortSignal(configPromise, signal);
@@ -98,7 +105,7 @@ export async function getSupabaseClient(signal?: AbortSignal): Promise<SupabaseC
         flowType: "pkce",
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        detectSessionInUrl: false,
       },
     });
     if (!authSubscriptionRegistered) {
@@ -132,10 +139,13 @@ export async function signOutSupabase(): Promise<void> {
   const client = supabaseClient ?? (await getSupabaseClient().catch(() => null));
   if (!client) return;
 
-  const { data } = await client.auth.getSession().catch(() => ({ data: { session: null } }));
-  const { error } = await client.auth.signOut();
-  if (error && data.session) {
-    throw error;
+  try {
+    const { error } = await client.auth.signOut();
+    if (error) {
+      await client.auth.signOut({ scope: "local" }).catch(() => {});
+    }
+  } catch {
+    await client.auth.signOut({ scope: "local" }).catch(() => {});
   }
 }
 

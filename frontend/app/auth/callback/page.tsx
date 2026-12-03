@@ -17,9 +17,10 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const code = params.get("code");
-    const errorParam = params.get("error");
-    const errorDescription = params.get("error_description");
+    const errorParam = params.get("error") ?? hashParams.get("error");
+    const errorDescription = params.get("error_description") ?? hashParams.get("error_description");
     const destination = safeCustomerNext(params.get("next"));
 
     async function completeAuth() {

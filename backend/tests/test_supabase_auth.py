@@ -285,7 +285,41 @@ class SupabaseAuthTests(unittest.TestCase):
         )
         long_identity = self.verifier.verify_token(long_token)
         self.assertEqual(len(long_identity.name), 40)
-        self.assertTrue(long_identity.email_verified)
+        self.assertFalse(long_identity.email_verified)
+
+        verified_token = _sign_token(
+            self.priv1,
+            "key-1",
+            sub="verified-sub",
+            email="verified@example.com",
+            user_metadata={"name": "인증회원", "email_verified": True},
+        )
+        verified_identity = self.verifier.verify_token(verified_token)
+        self.assertTrue(verified_identity.email_verified)
+
+    def test_jwks_without_issuer_fails_closed_and_initial_failure_respects_cooldown(self):
+        no_issuer = SupabaseAuthVerifier(
+            jwks_url="https://example.supabase.co/auth/v1/.well-known/jwks.json",
+        )
+        self.assertFalse(no_issuer.enabled)
+
+        attempts = {"count": 0}
+
+        def failing_loader():
+            attempts["count"] += 1
+            raise SupabaseAuthError("network down")
+
+        failing = SupabaseAuthVerifier(
+            supabase_url=SUPABASE_URL,
+            jwks_loader=failing_loader,
+            refresh_cooldown_seconds=60.0,
+        )
+        tok = _sign_token(self.priv1, "key-1", sub="u1", email="u1@example.com")
+        with self.assertRaises(SupabaseAuthError):
+            failing.verify_token(tok)
+        with self.assertRaises(SupabaseAuthError):
+            failing.verify_token(tok)
+        self.assertEqual(attempts["count"], 1)
 
     def test_existing_local_user_links_by_email_and_keeps_transactions(self):
         # Create local account and transaction via cookie/CSRF flow.
@@ -308,13 +342,24 @@ class SupabaseAuthTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201, created.text)
         tx_id = created.json()["id"]
 
-        # Log in with Supabase JWT having the same email (mixed case).
+        # Unverified Supabase JWT (missing or false email_verified) must NOT hijack the local account.
+        unverified_token = _sign_token(
+            self.priv1,
+            "key-1",
+            sub="supa-unverified-sub",
+            email="LEGACY@Example.com",
+            user_metadata={"name": "미인증공격자"},
+        )
+        blocked = self.client.get("/api/customer/session", headers=self._bearer(unverified_token))
+        self.assertEqual(blocked.status_code, 403, blocked.text)
+
+        # Verified Supabase JWT with the same email (mixed case) links and preserves transactions.
         supa_token = _sign_token(
             self.priv1,
             "key-1",
             sub="supa-legacy-sub",
             email="LEGACY@Example.com",
-            user_metadata={"name": "새이름무시"},
+            user_metadata={"name": "새이름무시", "email_verified": True},
         )
         session_res = self.client.get("/api/customer/session", headers=self._bearer(supa_token))
         self.assertEqual(session_res.status_code, 200, session_res.text)

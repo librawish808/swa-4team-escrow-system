@@ -137,7 +137,12 @@ def _authenticate_bearer(request: Request, token: str, customer: CustomerStore) 
     except SupabaseAuthError:
         raise HTTPException(401, "로그인이 만료됐습니다. 다시 로그인해 주세요.")
     with customer.atomic():
-        user = customer.resolve_supabase_user(identity.subject, identity.email, identity.name)
+        user = customer.resolve_supabase_user(
+            identity.subject,
+            identity.email,
+            identity.name,
+            email_verified=identity.email_verified,
+        )
     return {"user": user, "csrf_token": "", "auth_method": "supabase"}
 
 
@@ -229,8 +234,10 @@ def login(body: Credentials, request: Request, response: Response, customer=Depe
     limit_auth(request, customer, email)
     with customer.atomic():
         row = customer.db.execute("SELECT id,password_hash FROM customer_users WHERE email=?", (email,)).fetchone()
-    encoded = row[1] if row else "scrypt$00000000000000000000000000000000$" + "0" * 128
-    if not password_matches(body.password, encoded) or not row:
+    dummy = "scrypt$00000000000000000000000000000000$" + "0" * 128
+    has_scrypt = bool(row and row[1].startswith("scrypt$"))
+    encoded = row[1] if has_scrypt else dummy
+    if not password_matches(body.password, encoded) or not has_scrypt:
         raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요.")
     with customer.atomic():
         token, value = customer.new_session(request.cookies.get(COOKIE), row[0])
