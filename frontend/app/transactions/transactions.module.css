@@ -5,6 +5,12 @@
 .formNote { color: var(--muted-foreground); font-size: 13px; line-height: 1.8; }
 .customerForm { display: grid; gap: 24px; margin-top: 28px; }
 .customerForm > h2 { font-size: 22px; margin-bottom: 4px; }
+.oauthSection { display: grid; gap: 16px; margin-top: 28px; }
+.oauthDivider { display: flex; align-items: center; gap: 14px; color: var(--muted-foreground); font-size: 13px; }
+.oauthDivider::before, .oauthDivider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.oauthButtons { display: grid; gap: 10px; }
+.oauthButton { width: 100%; }
+.callbackActions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .accountCard { padding: 24px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 28px 0; animation: var(--motion-fade-name) var(--motion-panel) ease-out both; }
 .accountCard .subtitle { margin-top: 0; }
 .accountCard h2 { overflow-wrap: anywhere; }
