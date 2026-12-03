@@ -35,6 +35,7 @@ TABLES = (
     "transactions",
     "operation_claims",
     "customer_users",
+    "customer_auth_identities",
     "customer_sessions",
     "customer_auth_attempts",
     "customer_details",

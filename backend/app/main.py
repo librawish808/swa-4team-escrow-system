@@ -17,6 +17,7 @@ from app.adapters import MockBankPort, MockDeliveryPort
 from app.benchmark import run_qas01, run_qas01_stress
 from app.customer.api import install_customer_api
 from app.customer.store import CustomerStore
+from app.customer.supabase_auth import SupabaseAuthVerifier
 from app.domain import DomainError
 from app.external_ports import ExternalPort
 from app.repository import SqlTransactionRepository
@@ -72,6 +73,7 @@ def create_app(
     customer_postgres_config=None,
     customer_postgres_schema=None,
     carrier_delay_seconds=3.0,
+    supabase_verifier=None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -134,6 +136,11 @@ def create_app(
             customer_store.close()
 
     app = FastAPI(title="Escrow transaction API", lifespan=lifespan)
+    app.state.supabase_auth = (
+        supabase_verifier
+        if supabase_verifier is not None
+        else SupabaseAuthVerifier.from_env()
+    )
     install_customer_api(app)
 
     @app.exception_handler(service.TransactionConflict)

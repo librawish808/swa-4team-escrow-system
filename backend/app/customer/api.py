@@ -28,6 +28,7 @@ from .store import (
     password_hash,
     password_matches,
 )
+from .supabase_auth import SupabaseAuthError, SupabaseAuthVerifier
 
 COOKIE = "escrow_customer_session"
 DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
@@ -113,12 +114,42 @@ def store(request: Request) -> CustomerStore:
     return request.app.state.customer_store
 
 
+def supabase_auth(request: Request) -> SupabaseAuthVerifier:
+    return getattr(request.app.state, "supabase_auth", None) or SupabaseAuthVerifier.from_env()
+
+
+def _extract_bearer_token(request: Request) -> str | None:
+    authorization = request.headers.get("authorization")
+    if not authorization:
+        return None
+    scheme, _, token = authorization.partition(" ")
+    if scheme.casefold() != "bearer":
+        return None
+    return token.strip()
+
+
+def _authenticate_bearer(request: Request, token: str, customer: CustomerStore) -> dict:
+    verifier = supabase_auth(request)
+    if not verifier.enabled:
+        raise HTTPException(401, "Supabase 인증이 구성되지 않았습니다.")
+    try:
+        identity = verifier.verify_token(token)
+    except SupabaseAuthError:
+        raise HTTPException(401, "로그인이 만료됐습니다. 다시 로그인해 주세요.")
+    with customer.atomic():
+        user = customer.resolve_supabase_user(identity.subject, identity.email, identity.name)
+    return {"user": user, "csrf_token": "", "auth_method": "supabase"}
+
+
 def session(request: Request, customer: CustomerStore = Depends(store)):
+    bearer = _extract_bearer_token(request)
+    if bearer is not None:
+        return _authenticate_bearer(request, bearer, customer)
     with customer.atomic():
         value = customer.session(request.cookies.get(COOKIE))
     if not value:
         raise HTTPException(401, "로그인이 필요합니다.")
-    return value
+    return {**value, "auth_method": "local" if value["user"] else "anonymous"}
 
 
 def actor(value=Depends(session)):
@@ -132,6 +163,8 @@ def csrf(request: Request, value=Depends(session)):
     allowed = {v.strip() for v in os.environ.get("CUSTOMER_ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",") if v.strip()}
     if origin and origin not in allowed:
         raise HTTPException(403, "허용되지 않은 요청 출처입니다.")
+    if value.get("auth_method") == "supabase":
+        return value
     supplied = request.headers.get("x-csrf-token", "")
     if not supplied or not hmac.compare_digest(supplied.encode(), value["csrf_token"].encode()):
         raise HTTPException(403, "요청 인증이 만료됐습니다. 새로고침 후 다시 시도하세요.")
@@ -143,14 +176,22 @@ def cookie(response: Response, token: str):
                         secure=os.environ.get("CUSTOMER_COOKIE_SECURE", "").lower() in {"true", "1", "yes"})
 
 
+@router.get("/auth/config")
+def auth_config(request: Request):
+    return supabase_auth(request).public_config()
+
+
 @router.get("/session")
 def get_session(request: Request, response: Response, customer=Depends(store)):
+    bearer = _extract_bearer_token(request)
+    if bearer is not None:
+        return _authenticate_bearer(request, bearer, customer)
     with customer.atomic():
         value = customer.session(request.cookies.get(COOKIE))
         if not value:
             token, value = customer.new_session(request.cookies.get(COOKIE))
             cookie(response, token)
-        return value
+        return {**value, "auth_method": "local" if value["user"] else "anonymous"}
 
 
 def limit_auth(request, customer, email):
@@ -199,8 +240,10 @@ def login(body: Credentials, request: Request, response: Response, customer=Depe
 
 @router.post("/auth/logout", dependencies=[Depends(csrf)])
 def logout(body: Payload, request: Request, response: Response, customer=Depends(store)):
-    with customer.atomic():
-        customer.db.execute("DELETE FROM customer_sessions WHERE token_hash=?", (digest(request.cookies.get(COOKIE, "")),))
+    cookie_token = request.cookies.get(COOKIE)
+    if cookie_token:
+        with customer.atomic():
+            customer.db.execute("DELETE FROM customer_sessions WHERE token_hash=?", (digest(cookie_token),))
     response.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax")
     return {"ok": True}
 
@@ -356,7 +399,7 @@ class CustomerHeadersMiddleware:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers["Cache-Control"] = "no-store"
-                headers["Vary"] = "Cookie"
+                headers["Vary"] = "Cookie, Authorization"
                 headers["X-Content-Type-Options"] = "nosniff"
             await send(message)
 

@@ -78,9 +78,30 @@ def postgres_snapshot(connection, schema):
         return _postgres_tables(connection)
 
 
+LEGACY_DEFAULT_TABLES = {
+    "customer_auth_identities": {
+        "columns": ["provider", "subject", "user_id", "created_at"],
+        "rows": [],
+    }
+}
+
+
 def restore_snapshot(connection, schema, snapshot):
-    if snapshot.get("format") != 1 or set(snapshot.get("tables", {})) != set(TABLES):
+    if snapshot.get("format") != 1 or not isinstance(snapshot.get("tables"), dict):
         raise ValueError("Unsupported customer snapshot format")
+    raw_tables = snapshot["tables"]
+    if set(raw_tables) - set(TABLES):
+        raise ValueError("Unsupported customer snapshot format")
+    tables = dict(raw_tables)
+    for name, default_table in LEGACY_DEFAULT_TABLES.items():
+        if name not in tables:
+            tables[name] = {
+                "columns": list(default_table["columns"]),
+                "rows": list(default_table["rows"]),
+            }
+    if set(tables) != set(TABLES):
+        raise ValueError("Unsupported customer snapshot format")
+    normalized_snapshot = {**snapshot, "tables": tables}
     with connection.transaction():
         existing = connection.execute(
             "SELECT table_name FROM information_schema.tables WHERE table_schema=%s AND table_type='BASE TABLE'",
@@ -94,7 +115,7 @@ def restore_snapshot(connection, schema, snapshot):
             "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (schema,)
         )
         for name in TABLES:
-            table = snapshot["tables"][name]
+            table = normalized_snapshot["tables"][name]
             target = connection.execute(
                 sql.SQL("SELECT * FROM {} LIMIT 0").format(sql.Identifier(name))
             )
@@ -107,7 +128,7 @@ def restore_snapshot(connection, schema, snapshot):
                     "Target must be empty; existing records were preserved"
                 )
         for name in TABLES:
-            table = snapshot["tables"][name]
+            table = normalized_snapshot["tables"][name]
             if table["rows"]:
                 statement = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
                     sql.Identifier(name),
@@ -117,9 +138,9 @@ def restore_snapshot(connection, schema, snapshot):
                 with connection.cursor() as cursor:
                     cursor.executemany(statement, table["rows"])
         # Validate all content before committing. Any failure rolls back DDL and data.
-        compare_snapshots(snapshot, _postgres_tables(connection))
+        compare_snapshots(normalized_snapshot, _postgres_tables(connection))
     # Also validate a fresh, committed snapshot after the copy.
-    return compare_snapshots(snapshot, postgres_snapshot(connection, schema))
+    return compare_snapshots(normalized_snapshot, postgres_snapshot(connection, schema))
 
 
 def main():

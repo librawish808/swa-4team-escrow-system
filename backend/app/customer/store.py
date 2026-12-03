@@ -33,6 +33,10 @@ CUSTOMER_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS customer_users (
     id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
     password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_auth_identities (
+    provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY (provider, subject));
+CREATE INDEX IF NOT EXISTS customer_auth_identities_user ON customer_auth_identities(user_id);
 CREATE TABLE IF NOT EXISTS customer_sessions (
     token_hash TEXT PRIMARY KEY, user_id TEXT, csrf_token TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL);
 CREATE TABLE IF NOT EXISTS customer_auth_attempts (
@@ -70,7 +74,18 @@ def password_hash(password: str, salt: str | None = None) -> str:
 
 
 def password_matches(password: str, encoded: str) -> bool:
-    _, salt, _ = encoded.split("$")
+    if not encoded or not isinstance(encoded, str):
+        return False
+    parts = encoded.split("$")
+    if len(parts) != 3 or parts[0] != "scrypt":
+        return False
+    _, salt, digest_hex = parts
+    if not salt or not digest_hex:
+        return False
+    try:
+        bytes.fromhex(salt)
+    except ValueError:
+        return False
     return hmac.compare_digest(password_hash(password, salt), encoded)
 
 
@@ -201,6 +216,38 @@ class CustomerStore:
     def user(self, user_id):
         row = self.db.execute("SELECT id,name,email FROM customer_users WHERE id=?", (user_id,)).fetchone()
         return {"id": row[0], "name": row[1], "email": row[2]} if row else None
+
+    def resolve_supabase_user(self, subject: str, email: str, name: str) -> dict:
+        row = self.db.execute(
+            "SELECT user_id FROM customer_auth_identities WHERE provider=? AND subject=?",
+            ("supabase", subject),
+        ).fetchone()
+        if row:
+            existing_user = self.user(row[0])
+            if existing_user:
+                return existing_user
+        normalized_email = email.strip().casefold()
+        existing = self.db.execute(
+            "SELECT id FROM customer_users WHERE email=?",
+            (normalized_email,),
+        ).fetchone()
+        if existing:
+            self.db.execute(
+                "INSERT INTO customer_auth_identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                ("supabase", subject, existing[0], now()),
+            )
+            return self.user(existing[0])
+        user_id = uuid.uuid4().hex
+        stamp = now()
+        self.db.execute(
+            "INSERT INTO customer_users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, normalized_email, name, "!supabase", stamp),
+        )
+        self.db.execute(
+            "INSERT INTO customer_auth_identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            ("supabase", subject, user_id, stamp),
+        )
+        return self.user(user_id)
 
     def session(self, token):
         if not token:

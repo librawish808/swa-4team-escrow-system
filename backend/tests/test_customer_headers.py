@@ -29,7 +29,7 @@ class CustomerHeaderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent[0]["status"], 422)
         headers = sent[0]["headers"]
         self.assertIn((b"cache-control", b"no-store"), headers)
-        self.assertIn((b"vary", b"Cookie"), headers)
+        self.assertIn((b"vary", b"Cookie, Authorization"), headers)
         self.assertIn((b"x-content-type-options", b"nosniff"), headers)
         self.assertEqual(
             [v for k, v in headers if k == b"set-cookie"], [b"a=one", b"b=two"]
