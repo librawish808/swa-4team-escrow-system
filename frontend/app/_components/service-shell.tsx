@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { customerRequest, getCustomerSession, notifyCustomerSessionChanged, subscribeCustomerSessionChanges, type CustomerUser } from "../_lib/customer-api";
+import { CustomerApiError, customerRequest, getCustomerSession, notifyCustomerSessionChanged, subscribeCustomerSessionChanges, type CustomerUser } from "../_lib/customer-api";
+import { signOutSupabase } from "../_lib/supabase-client";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PendingLabel } from "./customer-ui";
 import styles from "./service-shell.module.css";
@@ -88,7 +89,14 @@ export function ServiceShell({ children, active }: { children: ReactNode; active
     setSigningOut(true);
     setSessionError("");
     try {
-      await customerRequest("/auth/logout", { method: "POST", body: "{}" });
+      await signOutSupabase();
+      try {
+        await customerRequest("/auth/logout", { method: "POST", body: "{}" });
+      } catch (error) {
+        if (!(error instanceof CustomerApiError && error.status === 401)) {
+          throw error;
+        }
+      }
       setUser(null);
       setMenuOpen(false);
       notifyCustomerSessionChanged();
