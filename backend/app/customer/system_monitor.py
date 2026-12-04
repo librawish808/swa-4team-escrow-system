@@ -93,6 +93,11 @@ class RequestMetrics:
 
 
 def _run_cmd(args: list[str], timeout: float = 2.0) -> str | None:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in {"LD_LIBRARY_PATH", "LD_PRELOAD", "PYTHONHOME"}
+    }
     try:
         proc = subprocess.run(
             args,
@@ -100,6 +105,7 @@ def _run_cmd(args: list[str], timeout: float = 2.0) -> str | None:
             text=True,
             timeout=timeout,
             check=False,
+            env=env,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         return None
