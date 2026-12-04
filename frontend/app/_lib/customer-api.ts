@@ -62,7 +62,8 @@ async function send<T>(path: string, body?: unknown, csrf?: string, signal?: Abo
   let response: Response;
   let accessToken: string | null = null;
   try {
-    accessToken = await getSupabaseAccessToken(signal);
+    const isAdminRoute = path.startsWith("/admin/") || path === "/auth/admin-login";
+    accessToken = isAdminRoute ? null : await getSupabaseAccessToken(signal);
     const headers: Record<string, string> = {};
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;

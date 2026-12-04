@@ -321,6 +321,54 @@ class AdminApiTests(unittest.TestCase):
                 self.assertEqual(qas2.status_code, 200, qas2.text)
                 self.assertTrue(qas2.json()["passed"])
 
+    def test_supabase_bearer_cannot_impersonate_admin_email(self):
+        from app.customer.supabase_auth import SupabaseAuthVerifier, SupabaseIdentity
+
+        class StubVerifier(SupabaseAuthVerifier):
+            def __init__(self):
+                super().__init__(supabase_url="https://example.supabase.co")
+
+            def verify_token(self, token: str) -> SupabaseIdentity:
+                return SupabaseIdentity(
+                    subject="attacker-sub",
+                    email="admin@escrow.local",
+                    name="공격자",
+                    email_verified=True,
+                )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app = create_app(
+                database_path=str(root / "qas.sqlite3"),
+                customer_database_path=str(root / "customers.sqlite3"),
+                carrier_delay_seconds=0,
+                supabase_verifier=StubVerifier(),
+            )
+            with TestClient(app) as client:
+                res = client.get(
+                    "/api/customer/session",
+                    headers={"Authorization": "Bearer fake-token"},
+                )
+                self.assertEqual(res.status_code, 403, res.text)
+                admin_res = client.get(
+                    "/api/customer/admin/overview",
+                    headers={"Authorization": "Bearer fake-token"},
+                )
+                self.assertEqual(admin_res.status_code, 403, admin_res.text)
+
+    def test_nvidia_smi_non_numeric_temperature_returns_none(self):
+        from unittest.mock import patch
+        from app.customer import system_monitor
+
+        with patch.object(
+            system_monitor,
+            "_run_cmd",
+            return_value="0, NVIDIA GeForce RTX 5090, 32607, 17, 0, [N/A]\n",
+        ):
+            gpu = system_monitor._collect_gpu()
+        self.assertTrue(gpu["available"])
+        self.assertIsNone(gpu["gpus"][0]["temperature_c"])
+
 
 if __name__ == "__main__":
     unittest.main()

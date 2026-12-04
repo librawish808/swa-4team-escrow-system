@@ -12,6 +12,7 @@ import {
   formatSupabaseAuthError,
   getSupabaseClient,
   getSupabaseConfig,
+  signOutSupabase,
   type SupabasePublicConfig,
 } from "../_lib/supabase-client";
 import styles from "../transactions/transactions.module.css";
@@ -99,6 +100,7 @@ export default function AccountPage() {
     let resolvedConfig = supabaseConfig;
     try {
       if (mode === "login" && !identifier.includes("@")) {
+        await signOutSupabase();
         await adminLogin(identifier, password);
         notifyCustomerSessionChanged();
         router.replace(rawNext ? destination : "/admin");

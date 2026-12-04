@@ -310,6 +310,13 @@ def _parse_float(raw: str, default: float = 0.0) -> float:
         return default
 
 
+def _parse_optional_float(raw: str) -> float | None:
+    try:
+        return round(float(raw.strip()), 1)
+    except ValueError:
+        return None
+
+
 def _collect_gpu() -> dict:
     output = _run_cmd(
         [
@@ -338,7 +345,7 @@ def _collect_gpu() -> dict:
                 "memory_used_mib": round(mem_used, 1),
                 "memory_usage_pct": mem_pct,
                 "utilization_pct": round(_parse_float(parts[4]), 1),
-                "temperature_c": round(_parse_float(parts[5]), 1),
+                "temperature_c": _parse_optional_float(parts[5]),
             }
         )
     return {"available": len(gpus) > 0, "gpus": gpus}

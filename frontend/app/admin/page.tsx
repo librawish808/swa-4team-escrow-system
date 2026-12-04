@@ -8,17 +8,20 @@ import { Icon, ServiceShell } from "../_components/service-shell";
 import { LoadingStatus, Notice, PageHeading, PendingLabel } from "../_components/customer-ui";
 import {
   CustomerApiError,
+  customerRequest,
   getAdminOverview,
   getCustomerSession,
+  notifyCustomerSessionChanged,
   runAdminQas,
   subscribeCustomerSessionChanges,
   transactionLabels,
   type AdminOverview,
   type AdminQasResponse,
 } from "../_lib/customer-api";
+import { signOutSupabase } from "../_lib/supabase-client";
 import styles from "./admin.module.css";
 
-type AuthState = "checking" | "unauthenticated" | "forbidden" | "authorized";
+type AuthState = "checking" | "unauthenticated" | "forbidden" | "authorized" | "error";
 
 type QasKey = "qas1" | "qas2" | "qas3";
 
@@ -85,7 +88,8 @@ function formatTime(iso: string): string {
   });
 }
 
-function formatDateTime(iso: string): string {
+function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "-";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleString("ko-KR", {
@@ -157,7 +161,19 @@ export default function AdminDashboardPage() {
   const [live, setLive] = useState(true);
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const [qasState, setQasState] = useState<Record<QasKey, QasCardState>>(INITIAL_QAS_STATE);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
   const manualControllerRef = useRef<AbortController | null>(null);
+  const qasControllersRef = useRef<Set<AbortController>>(new Set());
+
+  useEffect(() => {
+    const controllers = qasControllersRef.current;
+    return () => {
+      for (const controller of controllers) {
+        controller.abort();
+      }
+      controllers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     return subscribeCustomerSessionChanges(() => {
@@ -186,6 +202,7 @@ export default function AdminDashboardPage() {
         setAuthState("authorized");
       } catch {
         if (!active || controller.signal.aborted) return;
+        setAuthState("error");
         setOverviewError("세션 정보를 확인하지 못했습니다. 다시 시도해 주세요.");
         setLoadingOverview(false);
       }
@@ -281,18 +298,22 @@ export default function AdminDashboardPage() {
     modeKey: string,
     body: Record<string, unknown>,
   ) {
+    const controller = new AbortController();
+    qasControllersRef.current.add(controller);
     setQasState((prev) => ({
       ...prev,
       [key]: { ...prev[key], runningMode: modeKey, error: "" },
     }));
     try {
-      const response = await runAdminQas(qas, body);
+      const response = await runAdminQas(qas, body, controller.signal);
+      if (controller.signal.aborted) return;
       setQasState((prev) => ({
         ...prev,
         [key]: { runningMode: null, response, error: "" },
       }));
-      void fetchOverview();
+      void fetchOverview(controller.signal);
     } catch (cause) {
+      if (controller.signal.aborted) return;
       if (cause instanceof CustomerApiError) {
         if (cause.status === 401) {
           setAuthState("unauthenticated");
@@ -310,6 +331,21 @@ export default function AdminDashboardPage() {
         ...prev,
         [key]: { ...prev[key], runningMode: null, error: message },
       }));
+    } finally {
+      qasControllersRef.current.delete(controller);
+    }
+  }
+
+  async function switchAccount() {
+    if (switchingAccount) return;
+    setSwitchingAccount(true);
+    try {
+      await signOutSupabase();
+      await customerRequest("/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
+      notifyCustomerSessionChanged();
+      router.replace("/account?next=/admin");
+    } finally {
+      setSwitchingAccount(false);
     }
   }
 
@@ -331,6 +367,39 @@ export default function AdminDashboardPage() {
     );
   }
 
+  if (authState === "error") {
+    return (
+      <ServiceShell active="admin">
+        <main className={styles.main} id="main-content">
+          <PageHeading
+            title="관리자 대시보드"
+            description="서버 리소스, 서비스 지표 및 품질 속성 시나리오(QAS)를 실시간으로 모니터링합니다."
+          />
+          <Notice tone="error">
+            <p>{overviewError || "세션 정보를 확인하지 못했습니다. 다시 시도해 주세요."}</p>
+            <div className={styles.guardActions}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setAuthState("checking");
+                  setOverviewError("");
+                  setSessionEpoch((value) => value + 1);
+                }}
+              >
+                다시 시도
+              </Button>
+              <Link href="/account?next=/admin" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                로그인 화면으로 이동
+              </Link>
+            </div>
+          </Notice>
+        </main>
+      </ServiceShell>
+    );
+  }
+
   if (authState === "forbidden") {
     return (
       <ServiceShell active="admin">
@@ -345,9 +414,15 @@ export default function AdminDashboardPage() {
               <Link href="/transactions" className={buttonVariants({ variant: "outline", size: "sm" })}>
                 내 거래로 이동
               </Link>
-              <Link href="/account" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-                다른 계정으로 로그인
-              </Link>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={switchingAccount}
+                onClick={() => void switchAccount()}
+              >
+                {switchingAccount ? "로그아웃 중…" : "다른 계정으로 로그인"}
+              </Button>
             </div>
           </Notice>
         </main>
