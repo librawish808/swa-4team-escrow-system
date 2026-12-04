@@ -113,7 +113,8 @@ export function ServiceShell({ children, active }: { children: ReactNode; active
         if (main) { event.preventDefault(); main.tabIndex = -1; main.focus(); main.scrollIntoView(); }
       }}>본문으로 바로가기</a>
       <header className={styles.header} ref={header} onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenuOpen(false);
+        const next = event.relatedTarget as Node | null;
+        if (next && !event.currentTarget.contains(next)) setMenuOpen(false);
       }} onKeyDown={(event) => {
         if (event.key === "Escape" && menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }
       }}>
