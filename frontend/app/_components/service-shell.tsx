@@ -39,7 +39,7 @@ export function Logo() {
   return <span className={styles.logo}>escrow</span>;
 }
 
-export function ServiceShell({ children, active }: { children: ReactNode; active?: "home" | "transactions" }) {
+export function ServiceShell({ children, active }: { children: ReactNode; active?: "home" | "transactions" | "admin" }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<CustomerUser | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -126,11 +126,41 @@ export function ServiceShell({ children, active }: { children: ReactNode; active
               <span className={styles.sun}><Icon name="sun" /></span><span className={styles.moon}><Icon name="moon" /></span>
             </Button>
             <div className={styles.mobileAccount}>
-              {user ? <><span>{user.name}님</span><Button variant="ghost" onClick={signOut} disabled={signingOut} aria-busy={signingOut}><PendingLabel pending={signingOut} idle="로그아웃">로그아웃 중</PendingLabel></Button></> : <Link href="/account" className={buttonVariants({ variant: "outline" })} onClick={() => setMenuOpen(false)}>로그인 · 회원가입</Link>}
+              {user ? (
+                <>
+                  <span>{user.name}님</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {user.is_admin && (
+                      <Link
+                        href="/admin"
+                        className={buttonVariants({ variant: active === "admin" ? "default" : "secondary", size: "sm" })}
+                        aria-current={active === "admin" ? "page" : undefined}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <Icon name="shield" size={16} />
+                        관리자 대시보드
+                      </Link>
+                    )}
+                    <Button variant="ghost" onClick={signOut} disabled={signingOut} aria-busy={signingOut}><PendingLabel pending={signingOut} idle="로그아웃">로그아웃 중</PendingLabel></Button>
+                  </div>
+                </>
+              ) : (
+                <Link href="/account" className={buttonVariants({ variant: "outline" })} onClick={() => setMenuOpen(false)}>로그인 · 회원가입</Link>
+              )}
             </div>
           </nav>
           <div className={styles.headerActions}>
             {user ? <div className={styles.account}><span title={user.name}>{user.name}님</span><Button variant="ghost" onClick={signOut} disabled={signingOut} aria-busy={signingOut}><PendingLabel pending={signingOut} idle="로그아웃">로그아웃 중</PendingLabel></Button></div> : <Link href="/account" className={`${buttonVariants({ variant: "ghost" })} ${styles.accountLink}`}>로그인</Link>}
+            {user?.is_admin && (
+              <Link
+                href="/admin"
+                className={`${buttonVariants({ variant: active === "admin" ? "default" : "secondary", size: "sm" })} ${styles.accountLink}`}
+                aria-current={active === "admin" ? "page" : undefined}
+              >
+                <Icon name="shield" size={16} />
+                관리자 대시보드
+              </Link>
+            )}
             <Link href="/transactions" className={buttonVariants({ variant: "outline" })} aria-current={active === "transactions" ? "page" : undefined}>내 거래</Link>
             <Button variant="ghost" size="icon" className={styles.menuButton} ref={menuButton} onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "메뉴 닫기" : "메뉴 열기"} aria-expanded={menuOpen} aria-controls="service-navigation">
               {menuOpen ? <Icon name="close" /> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>}
