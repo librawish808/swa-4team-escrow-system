@@ -7,8 +7,46 @@ import {
 
 export { notifyCustomerSessionChanged, subscribeCustomerSessionChanges };
 
-export type CustomerUser = { id: string; name: string; email: string };
+export type CustomerUser = { id: string; name: string; email: string; is_admin?: boolean };
 export type CustomerSession = { user: CustomerUser | null; csrf_token: string; auth_method?: string };
+export type AdminOverview = {
+  collected_at: string;
+  system: {
+    host: { hostname: string; os: string; arch: string; python_version: string; uptime_seconds: number; load_average: number[] };
+    cpu: { model: string; logical_cores: number; physical_cores: number; usage_pct: number };
+    memory: { total_bytes: number; used_bytes: number; available_bytes: number; usage_pct: number };
+    gpu: {
+      available: boolean;
+      gpus: { index: number; name: string; memory_total_mib: number; memory_used_mib: number; memory_usage_pct: number; utilization_pct: number; temperature_c: number | null }[];
+    };
+    disk: { total_bytes: number; used_bytes: number; free_bytes: number; usage_pct: number };
+    database_engine: string;
+  };
+  business: {
+    total_users: number;
+    active_sessions: number;
+    total_transactions: number;
+    completed_transactions: number;
+    cancelled_transactions: number;
+    active_transactions: number;
+    total_volume_krw: number;
+    completed_volume_krw: number;
+    status_counts: Record<string, number>;
+    recent_transactions: { id: string; title: string; amount: number; status: string; created_at: string; updated_at: string }[];
+  };
+  performance: {
+    api: { count: number; error_count: number; error_rate_pct: number; avg_ms: number; p50_ms: number; p95_ms: number; max_ms: number };
+    transactions: { count: number; error_count: number; avg_ms: number; p50_ms: number; p95_ms: number; max_ms: number };
+    recent_samples: { timestamp: string; method: string; path: string; status: number; duration_ms: number }[];
+  };
+};
+export type AdminQasResponse = {
+  qas: "QAS-01" | "QAS-02" | "QAS-03";
+  mode?: string;
+  passed: boolean;
+  elapsed_ms: number;
+  result: Record<string, unknown>;
+};
 export type CustomerTransaction = {
   id: string; title: string; description: string; amount: number; status: string; role: "seller" | "buyer";
   seller: { id: string; name: string }; buyer: { id: string; name: string } | null;
@@ -35,15 +73,22 @@ async function send<T>(path: string, body?: unknown, csrf?: string, signal?: Abo
         headers["X-CSRF-Token"] = csrf ?? "";
       }
     }
+    const timeoutMs = path.startsWith("/admin/qas/") ? 90_000 : 15_000;
     response = await fetch(`/api/customer${path}`, {
       method: body === undefined ? "GET" : "POST",
       credentials: "same-origin",
       cache: "no-store",
       headers: Object.keys(headers).length > 0 ? headers : undefined,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
     });
-  } catch (cause) { if (signal?.aborted) throw cause; throw new CustomerApiError("서버에 연결하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.", 0); }
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
+    if (cause instanceof DOMException && cause.name === "TimeoutError") {
+      throw new CustomerApiError("요청 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.", 0);
+    }
+    throw new CustomerApiError("서버에 연결하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.", 0);
+  }
   const data = await response.json().catch(() => null);
   if (response.status === 401 && path !== "/session" && (body !== undefined || Boolean(accessToken))) notifyCustomerSessionChanged();
   if (!response.ok) throw new CustomerApiError(typeof data?.detail === "string" ? data.detail : "요청을 처리하지 못했습니다. 다시 시도해 주세요.", response.status);
@@ -80,6 +125,15 @@ export async function customerRequest<T>(path: string, body?: unknown, signal?: 
     throw new CustomerApiError("로그인 계정이 변경됐습니다. 현재 계정을 확인하고 다시 시도해 주세요.", 409);
   }
   return send<T>(path, payload, session?.csrf_token, requestSignal);
+}
+export function adminLogin(username: string, password: string, signal?: AbortSignal): Promise<CustomerSession> {
+  return customerRequest<CustomerSession>("/auth/admin-login", { username, password }, signal);
+}
+export function getAdminOverview(signal?: AbortSignal): Promise<AdminOverview> {
+  return customerRequest<AdminOverview>("/admin/overview", undefined, signal);
+}
+export function runAdminQas(qas: 1 | 2 | 3, body: Record<string, unknown>, signal?: AbortSignal): Promise<AdminQasResponse> {
+  return customerRequest<AdminQasResponse>(`/admin/qas/${qas}`, body, signal);
 }
 export function safeCustomerNext(value: string | null): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || /[\\\x00-\x20]/.test(value)) return "/transactions";
