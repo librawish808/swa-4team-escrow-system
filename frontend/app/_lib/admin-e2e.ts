@@ -165,6 +165,9 @@ export async function postE2e<T>(
   }
 
   const data = await response.json().catch(() => null);
+  if (signal?.aborted) {
+    throw createAbortError(signal);
+  }
   const clientMs = performance.now() - start;
 
   if (response.status === 401) {
@@ -196,23 +199,48 @@ async function getAdminCsrfToken(signal?: AbortSignal): Promise<string> {
   return session.csrf_token;
 }
 
+function cleanupOrphanSession(path: string, csrf: string): void {
+  if (typeof fetch !== "function") return;
+  void fetch(`/api/customer${path}`, {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    keepalive: true,
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrf,
+    },
+    body: "{}",
+  }).catch(() => {});
+}
+
 async function runWorkerPool<T>(
   items: readonly T[],
   concurrency: number,
   signal: AbortSignal | undefined,
-  worker: (item: T, index: number) => Promise<void>,
+  worker: (item: T, index: number, poolSignal: AbortSignal) => Promise<void>,
 ): Promise<void> {
   if (items.length === 0) return;
+  const poolController = new AbortController();
+  const poolSignal = signal
+    ? AbortSignal.any([signal, poolController.signal])
+    : poolController.signal;
   let nextIndex = 0;
   const workerCount = Math.max(1, Math.min(concurrency, items.length));
   const workers = Array.from({ length: workerCount }, async () => {
     while (true) {
-      if (signal?.aborted) {
-        throw createAbortError(signal);
+      if (poolSignal.aborted) {
+        if (signal?.aborted) throw createAbortError(signal);
+        return;
       }
       const index = nextIndex++;
       if (index >= items.length) return;
-      await worker(items[index], index);
+      try {
+        await worker(items[index], index, poolSignal);
+      } catch (cause) {
+        poolController.abort();
+        throw cause;
+      }
     }
   });
   await Promise.all(workers);
@@ -322,34 +350,50 @@ export async function runE2eQas1(options: E2eRunOptions = {}): Promise<AdminE2eR
   );
 
   const sessionId = encodeURIComponent(initData.session_id);
+  const finalizePath = `/admin/e2e/qas1/${sessionId}/finalize`;
   const totalRequests = initData.transaction_ids.length;
   const tracker = createLoadTracker(totalRequests, onProgress, signal);
   tracker.emit("running");
 
-  const loadStart = performance.now();
-  await runWorkerPool(initData.transaction_ids, concurrency, signal, (transactionId, index) =>
-    executeTrackedPost<Qas1WaybillResponse>(
-      `/admin/e2e/qas1/${sessionId}/waybill`,
-      {
-        transaction_id: transactionId,
-        request_id: createRequestId(initData.session_id, index),
-      },
+  let finalized = false;
+  try {
+    const loadStart = performance.now();
+    await runWorkerPool(
+      initData.transaction_ids,
+      concurrency,
+      signal,
+      (transactionId, index, poolSignal) =>
+        executeTrackedPost<Qas1WaybillResponse>(
+          `/admin/e2e/qas1/${sessionId}/waybill`,
+          {
+            transaction_id: transactionId,
+            request_id: createRequestId(initData.session_id, index),
+          },
+          csrf,
+          poolSignal,
+          tracker,
+        ),
+    );
+    const loadElapsedMs = performance.now() - loadStart;
+
+    tracker.emit("finalizing");
+    finalized = true;
+    const { data: summary } = await postE2e<Record<string, unknown>>(
+      finalizePath,
+      {},
       csrf,
       signal,
-      tracker,
-    ),
-  );
-  const loadElapsedMs = performance.now() - loadStart;
+    );
 
-  tracker.emit("finalizing");
-  const { data: summary } = await postE2e<Record<string, unknown>>(
-    `/admin/e2e/qas1/${sessionId}/finalize`,
-    {},
-    csrf,
-    signal,
-  );
-
-  return tracker.finish("QAS-01", summary, performance.now() - runStart, loadElapsedMs);
+    return tracker.finish("QAS-01", summary, performance.now() - runStart, loadElapsedMs);
+  } catch (cause) {
+    const isAuthFailure =
+      cause instanceof CustomerApiError && (cause.status === 401 || cause.status === 403);
+    if (!finalized && !isAuthFailure) {
+      cleanupOrphanSession(finalizePath, csrf);
+    }
+    throw cause;
+  }
 }
 
 export async function runE2eQas2(options: E2eRunOptions = {}): Promise<AdminE2eResult> {
@@ -372,45 +416,57 @@ export async function runE2eQas2(options: E2eRunOptions = {}): Promise<AdminE2eR
   );
 
   const sessionId = encodeURIComponent(initData.session_id);
+  const finalizePath = `/admin/e2e/qas2/${sessionId}/finalize`;
   const totalRequests = initData.cases.length * 2;
   const tracker = createLoadTracker(totalRequests, onProgress, signal);
   tracker.emit("running");
 
-  const loadStart = performance.now();
-  await runWorkerPool(initData.cases, concurrency, signal, async (testCase) => {
-    await Promise.all([
-      executeTrackedPost<Qas2ActionResponse>(
-        `/admin/e2e/qas2/${sessionId}/waybill`,
-        {
-          transaction_id: testCase.transaction_id,
-          waybill_no: testCase.waybill_no,
-        },
-        csrf,
-        signal,
-        tracker,
-      ),
-      executeTrackedPost<Qas2ActionResponse>(
-        `/admin/e2e/qas2/${sessionId}/cancel`,
-        {
-          transaction_id: testCase.transaction_id,
-        },
-        csrf,
-        signal,
-        tracker,
-      ),
-    ]);
-  });
-  const loadElapsedMs = performance.now() - loadStart;
+  let finalized = false;
+  try {
+    const loadStart = performance.now();
+    await runWorkerPool(initData.cases, concurrency, signal, async (testCase, _index, poolSignal) => {
+      await Promise.all([
+        executeTrackedPost<Qas2ActionResponse>(
+          `/admin/e2e/qas2/${sessionId}/waybill`,
+          {
+            transaction_id: testCase.transaction_id,
+            waybill_no: testCase.waybill_no,
+          },
+          csrf,
+          poolSignal,
+          tracker,
+        ),
+        executeTrackedPost<Qas2ActionResponse>(
+          `/admin/e2e/qas2/${sessionId}/cancel`,
+          {
+            transaction_id: testCase.transaction_id,
+          },
+          csrf,
+          poolSignal,
+          tracker,
+        ),
+      ]);
+    });
+    const loadElapsedMs = performance.now() - loadStart;
 
-  tracker.emit("finalizing");
-  const { data: summary } = await postE2e<Record<string, unknown>>(
-    `/admin/e2e/qas2/${sessionId}/finalize`,
-    {},
-    csrf,
-    signal,
-  );
+    tracker.emit("finalizing");
+    finalized = true;
+    const { data: summary } = await postE2e<Record<string, unknown>>(
+      finalizePath,
+      {},
+      csrf,
+      signal,
+    );
 
-  return tracker.finish("QAS-02", summary, performance.now() - runStart, loadElapsedMs);
+    return tracker.finish("QAS-02", summary, performance.now() - runStart, loadElapsedMs);
+  } catch (cause) {
+    const isAuthFailure =
+      cause instanceof CustomerApiError && (cause.status === 401 || cause.status === 403);
+    if (!finalized && !isAuthFailure) {
+      cleanupOrphanSession(finalizePath, csrf);
+    }
+    throw cause;
+  }
 }
 
 export async function runE2eQas3(options: E2eRunOptions = {}): Promise<AdminE2eResult> {
@@ -433,32 +489,48 @@ export async function runE2eQas3(options: E2eRunOptions = {}): Promise<AdminE2eR
   );
 
   const sessionId = encodeURIComponent(initData.session_id);
+  const finalizePath = `/admin/e2e/qas3/${sessionId}/finalize`;
   const totalRequests = initData.transaction_ids.length;
   const tracker = createLoadTracker(totalRequests, onProgress, signal);
   tracker.emit("running");
 
-  const loadStart = performance.now();
-  await runWorkerPool(initData.transaction_ids, concurrency, signal, (transactionId, index) =>
-    executeTrackedPost<Qas3ConfirmResponse>(
-      `/admin/e2e/qas3/${sessionId}/confirm`,
-      {
-        transaction_id: transactionId,
-        fault: index % 2 === 0 ? "RESPONSE_LOST" : "DOWN",
-      },
+  let finalized = false;
+  try {
+    const loadStart = performance.now();
+    await runWorkerPool(
+      initData.transaction_ids,
+      concurrency,
+      signal,
+      (transactionId, index, poolSignal) =>
+        executeTrackedPost<Qas3ConfirmResponse>(
+          `/admin/e2e/qas3/${sessionId}/confirm`,
+          {
+            transaction_id: transactionId,
+            fault: index % 2 === 0 ? "RESPONSE_LOST" : "DOWN",
+          },
+          csrf,
+          poolSignal,
+          tracker,
+        ),
+    );
+    const loadElapsedMs = performance.now() - loadStart;
+
+    tracker.emit("finalizing");
+    finalized = true;
+    const { data: summary } = await postE2e<Record<string, unknown>>(
+      finalizePath,
+      {},
       csrf,
       signal,
-      tracker,
-    ),
-  );
-  const loadElapsedMs = performance.now() - loadStart;
+    );
 
-  tracker.emit("finalizing");
-  const { data: summary } = await postE2e<Record<string, unknown>>(
-    `/admin/e2e/qas3/${sessionId}/finalize`,
-    {},
-    csrf,
-    signal,
-  );
-
-  return tracker.finish("QAS-03", summary, performance.now() - runStart, loadElapsedMs);
+    return tracker.finish("QAS-03", summary, performance.now() - runStart, loadElapsedMs);
+  } catch (cause) {
+    const isAuthFailure =
+      cause instanceof CustomerApiError && (cause.status === 401 || cause.status === 403);
+    if (!finalized && !isAuthFailure) {
+      cleanupOrphanSession(finalizePath, csrf);
+    }
+    throw cause;
+  }
 }

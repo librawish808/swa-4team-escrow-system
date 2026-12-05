@@ -45,8 +45,8 @@ class Qas1E2EInitRequest(Payload):
 
 
 class Qas1E2EWaybillRequest(Payload):
-    transaction_id: str = Field(min_length=1)
-    request_id: str = Field(min_length=1)
+    transaction_id: str = Field(min_length=1, max_length=128)
+    request_id: str = Field(min_length=1, max_length=128)
 
 
 class Qas2E2EInitRequest(Payload):
@@ -54,12 +54,12 @@ class Qas2E2EInitRequest(Payload):
 
 
 class Qas2E2EWaybillRequest(Payload):
-    transaction_id: str = Field(min_length=1)
-    waybill_no: str = Field(min_length=1)
+    transaction_id: str = Field(min_length=1, max_length=128)
+    waybill_no: str = Field(min_length=1, max_length=128)
 
 
 class Qas2E2ECancelRequest(Payload):
-    transaction_id: str = Field(min_length=1)
+    transaction_id: str = Field(min_length=1, max_length=128)
 
 
 class Qas3E2EInitRequest(Payload):
@@ -67,7 +67,7 @@ class Qas3E2EInitRequest(Payload):
 
 
 class Qas3E2EConfirmRequest(Payload):
-    transaction_id: str = Field(min_length=1)
+    transaction_id: str = Field(min_length=1, max_length=128)
     fault: Literal["RESPONSE_LOST", "DOWN"] = "RESPONSE_LOST"
 
 
@@ -394,13 +394,13 @@ def _finalize_qas1_sync(session: Qas1E2ESession) -> dict:
 
 
 @e2e_router.post("/qas1/{session_id}/finalize")
-async def e2e_qas1_finalize(
+def e2e_qas1_finalize(
     session_id: str,
     _body: Payload = Body(default_factory=Payload),
 ):
     session = _manager.pop_for_finalize(session_id, "qas1")
     assert isinstance(session, Qas1E2ESession)
-    return await asyncio.to_thread(_finalize_qas1_sync, session)
+    return _finalize_qas1_sync(session)
 
 
 # ---------------- QAS-02 ----------------
@@ -577,6 +577,7 @@ def e2e_qas3_init(body: Qas3E2EInitRequest = Body(default_factory=Qas3E2EInitReq
     try:
         db_path = str(Path(temp_dir.name) / "qas3.sqlite3")
         rt = DemoRuntime(db_path, timeout_millis=50, job_interval_seconds=60.0)
+        rt.system.job.stop()
         transaction_ids = [
             rt.create_transaction("WAYBILL_REGISTERED")["id"]
             for _ in range(body.runs)
