@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ServiceShell } from "../_components/service-shell";
 import { Field, Notice, PageHeading, PendingLabel } from "../_components/customer-ui";
-import { customerRequest, getCustomerSession, notifyCustomerSessionChanged, safeCustomerNext, type CustomerSession } from "../_lib/customer-api";
+import { adminLogin, CustomerApiError, customerRequest, getCustomerSession, notifyCustomerSessionChanged, safeCustomerNext, type CustomerSession } from "../_lib/customer-api";
 import {
   formatSupabaseAuthError,
   getSupabaseClient,
   getSupabaseConfig,
+  signOutSupabase,
   type SupabasePublicConfig,
 } from "../_lib/supabase-client";
 import styles from "../transactions/transactions.module.css";
@@ -68,10 +69,13 @@ export default function AccountPage() {
   const busy = pendingAction !== null;
 
   useEffect(() => {
-    const destination = safeCustomerNext(new URLSearchParams(window.location.search).get("next"));
+    const rawNext = new URLSearchParams(window.location.search).get("next");
+    const destination = safeCustomerNext(rawNext);
     const controller = new AbortController();
     void getCustomerSession(controller.signal).then(session => {
-      if (session.user) router.replace(destination);
+      if (session.user) {
+        router.replace(rawNext ? destination : session.user.is_admin ? "/admin" : destination);
+      }
     }).catch(() => {});
     void getSupabaseConfig(controller.signal).then(config => {
       if (!controller.signal.aborted) setSupabaseConfig(config);
@@ -83,10 +87,11 @@ export default function AccountPage() {
     event.preventDefault();
     if (lock.current) return;
     const form = new FormData(event.currentTarget);
-    const email = String(form.get("email") ?? "").trim();
+    const identifier = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     const name = String(form.get("name") ?? "").trim();
-    const destination = safeCustomerNext(new URLSearchParams(window.location.search).get("next"));
+    const rawNext = new URLSearchParams(window.location.search).get("next");
+    const destination = safeCustomerNext(rawNext);
 
     lock.current = true;
     setPendingAction("form");
@@ -94,6 +99,14 @@ export default function AccountPage() {
     setNotice("");
     let resolvedConfig = supabaseConfig;
     try {
+      if (mode === "login" && !identifier.includes("@")) {
+        await signOutSupabase();
+        await adminLogin(identifier, password);
+        notifyCustomerSessionChanged();
+        router.replace(rawNext ? destination : "/admin");
+        return;
+      }
+
       resolvedConfig = supabaseConfig ?? (await getSupabaseConfig());
       if (resolvedConfig.supabase_enabled) {
         const supabase = await getSupabaseClient();
@@ -102,7 +115,7 @@ export default function AccountPage() {
           return;
         }
         if (mode === "login") {
-          const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+          const { error: authError } = await supabase.auth.signInWithPassword({ email: identifier, password });
           if (authError) {
             setError(formatSupabaseAuthError(authError));
             return;
@@ -113,7 +126,7 @@ export default function AccountPage() {
         }
         const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination)}`;
         const { data, error: authError } = await supabase.auth.signUp({
-          email,
+          email: identifier,
           password,
           options: {
             data: { name },
@@ -134,14 +147,16 @@ export default function AccountPage() {
       }
 
       await customerRequest<CustomerSession>(`/auth/${mode}`, {
-        email,
+        email: identifier,
         password,
         ...(mode === "signup" ? { name } : {}),
       });
       notifyCustomerSessionChanged();
       router.replace(destination);
     } catch (cause) {
-      if (resolvedConfig?.supabase_enabled) {
+      if (cause instanceof CustomerApiError) {
+        setError(cause.message);
+      } else if (resolvedConfig?.supabase_enabled) {
         setError(formatSupabaseAuthError(cause));
       } else {
         setError(cause instanceof Error ? cause.message : "요청을 처리하지 못했습니다.");
@@ -204,8 +219,15 @@ export default function AccountPage() {
               <Input id="account-name" name="name" required minLength={2} maxLength={40} autoComplete="name" />
             </Field>
           )}
-          <Field id="account-email" label="이메일">
-            <Input id="account-email" name="email" type="email" required maxLength={254} autoComplete="email" />
+          <Field id="account-email" label={mode === "signup" ? "이메일" : "이메일 또는 아이디"}>
+            <Input
+              id="account-email"
+              name="email"
+              type={mode === "signup" ? "email" : "text"}
+              required
+              maxLength={254}
+              autoComplete={mode === "signup" ? "email" : "username"}
+            />
           </Field>
           <Field id="account-password" label="비밀번호" hint={mode === "signup" ? "10자 이상 입력해 주세요." : undefined}>
             <Input id="account-password" name="password" type="password" required minLength={mode === "signup" ? 10 : 1} maxLength={128} autoComplete={mode === "signup" ? "new-password" : "current-password"} aria-describedby={mode === "signup" ? "account-password-hint" : undefined} />

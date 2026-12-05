@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import sqlite3
+import time
 import uuid
 from typing import Literal
 
@@ -20,6 +21,12 @@ from starlette.datastructures import MutableHeaders
 from ..transaction.models import InvalidTransition
 from ..transaction.models import TransactionStatus as S
 from ..transaction.repository import ConcurrentModificationError
+from .admin_auth import (
+    ADMIN_EMAIL,
+    ensure_admin_user,
+    is_admin_user,
+    verify_admin_credentials,
+)
 from .store import (
     SESSION_SECONDS,
     CustomerStore,
@@ -72,6 +79,11 @@ class Signup(Credentials):
         if len(value) < 2:
             raise ValueError("이름은 두 글자 이상 입력하세요")
         return value
+
+
+class AdminLogin(Payload):
+    username: str = Field(min_length=1, max_length=64, strict=True)
+    password: str = Field(min_length=1, max_length=128, strict=True)
 
 
 class TransactionInput(Payload):
@@ -128,6 +140,13 @@ def _extract_bearer_token(request: Request) -> str | None:
     return token.strip()
 
 
+def _with_admin_flag(value: dict) -> dict:
+    user = value.get("user")
+    if user is None:
+        return value
+    return {**value, "user": {**user, "is_admin": is_admin_user(user)}}
+
+
 def _authenticate_bearer(request: Request, token: str, customer: CustomerStore) -> dict:
     verifier = supabase_auth(request)
     if not verifier.enabled:
@@ -136,6 +155,8 @@ def _authenticate_bearer(request: Request, token: str, customer: CustomerStore) 
         identity = verifier.verify_token(token)
     except SupabaseAuthError:
         raise HTTPException(401, "로그인이 만료됐습니다. 다시 로그인해 주세요.")
+    if identity.email.strip().casefold() == ADMIN_EMAIL:
+        raise HTTPException(403, "관리자 계정은 전용 로그인을 사용하세요.")
     with customer.atomic():
         user = customer.resolve_supabase_user(
             identity.subject,
@@ -143,7 +164,7 @@ def _authenticate_bearer(request: Request, token: str, customer: CustomerStore) 
             identity.name,
             email_verified=identity.email_verified,
         )
-    return {"user": user, "csrf_token": "", "auth_method": "supabase"}
+    return _with_admin_flag({"user": user, "csrf_token": "", "auth_method": "supabase"})
 
 
 def session(request: Request, customer: CustomerStore = Depends(store)):
@@ -154,13 +175,19 @@ def session(request: Request, customer: CustomerStore = Depends(store)):
         value = customer.session(request.cookies.get(COOKIE))
     if not value:
         raise HTTPException(401, "로그인이 필요합니다.")
-    return {**value, "auth_method": "local" if value["user"] else "anonymous"}
+    return _with_admin_flag({**value, "auth_method": "local" if value["user"] else "anonymous"})
 
 
 def actor(value=Depends(session)):
     if not value["user"]:
         raise HTTPException(401, "로그인이 필요합니다.")
     return value["user"]
+
+
+def require_admin(user=Depends(actor)):
+    if not is_admin_user(user):
+        raise HTTPException(403, "관리자 권한이 필요합니다.")
+    return user
 
 
 def csrf(request: Request, value=Depends(session)):
@@ -196,7 +223,7 @@ def get_session(request: Request, response: Response, customer=Depends(store)):
         if not value:
             token, value = customer.new_session(request.cookies.get(COOKIE))
             cookie(response, token)
-        return {**value, "auth_method": "local" if value["user"] else "anonymous"}
+        return _with_admin_flag({**value, "auth_method": "local" if value["user"] else "anonymous"})
 
 
 def limit_auth(request, customer, email):
@@ -217,6 +244,8 @@ def limit_auth(request, customer, email):
 def signup(body: Signup, request: Request, response: Response, customer=Depends(store)):
     email = str(body.email).casefold()
     limit_auth(request, customer, email)
+    if email == ADMIN_EMAIL:
+        raise HTTPException(409, "이미 가입된 이메일입니다. 로그인해 주세요.")
     encoded = password_hash(body.password)
     with customer.atomic():
         if customer.db.execute("SELECT 1 FROM customer_users WHERE email=?", (email,)).fetchone():
@@ -225,7 +254,7 @@ def signup(body: Signup, request: Request, response: Response, customer=Depends(
         customer.db.execute("INSERT INTO customer_users VALUES (?,?,?,?,?)", (user_id, email, body.name, encoded, now()))
         token, value = customer.new_session(request.cookies.get(COOKIE), user_id)
         cookie(response, token)
-        return value
+        return _with_admin_flag(value)
 
 
 @router.post("/auth/login", dependencies=[Depends(csrf)])
@@ -242,7 +271,20 @@ def login(body: Credentials, request: Request, response: Response, customer=Depe
     with customer.atomic():
         token, value = customer.new_session(request.cookies.get(COOKIE), row[0])
         cookie(response, token)
-        return value
+        return _with_admin_flag(value)
+
+
+@router.post("/auth/admin-login", dependencies=[Depends(csrf)])
+def admin_login(body: AdminLogin, request: Request, response: Response, customer=Depends(store)):
+    username = body.username.strip()
+    limit_auth(request, customer, f"admin:{username.casefold()}")
+    if not verify_admin_credentials(username, body.password):
+        raise HTTPException(401, "관리자 아이디 또는 비밀번호를 확인하세요.")
+    with customer.atomic():
+        admin_user = ensure_admin_user(customer)
+        token, value = customer.new_session(request.cookies.get(COOKIE), admin_user["id"])
+        cookie(response, token)
+        return {**value, "user": {**value["user"], "is_admin": True}, "auth_method": "admin"}
 
 
 @router.post("/auth/logout", dependencies=[Depends(csrf)])
@@ -402,15 +444,29 @@ class CustomerHeadersMiddleware:
         if scope["type"] != "http" or not scope["path"].startswith("/api/customer"):
             return await self.app(scope, receive, send)
 
+        started = time.perf_counter()
+        status_code = 500
+
         async def customer_headers(message):
+            nonlocal status_code
             if message["type"] == "http.response.start":
+                status_code = message.get("status", status_code)
                 headers = MutableHeaders(scope=message)
                 headers["Cache-Control"] = "no-store"
                 headers["Vary"] = "Cookie, Authorization"
                 headers["X-Content-Type-Options"] = "nosniff"
             await send(message)
 
-        await self.app(scope, receive, customer_headers)
+        try:
+            await self.app(scope, receive, customer_headers)
+        finally:
+            path = scope.get("path", "")
+            if path != "/api/customer/admin/overview":
+                app = scope.get("app")
+                metrics = getattr(getattr(app, "state", None), "request_metrics", None)
+                if metrics is not None:
+                    duration_ms = (time.perf_counter() - started) * 1000.0
+                    metrics.record(path, scope.get("method", "GET"), status_code, duration_ms)
 
 
 def install_customer_api(app):

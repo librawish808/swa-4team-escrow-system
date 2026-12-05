@@ -15,9 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from app import transaction_service as service
 from app.adapters import MockBankPort, MockDeliveryPort
 from app.benchmark import run_qas01, run_qas01_stress
+from app.customer.admin_api import install_admin_api
 from app.customer.api import install_customer_api
 from app.customer.store import CustomerStore
 from app.customer.supabase_auth import SupabaseAuthVerifier
+from app.customer.system_monitor import RequestMetrics
 from app.domain import DomainError
 from app.external_ports import ExternalPort
 from app.repository import SqlTransactionRepository
@@ -125,6 +127,8 @@ def create_app(
         app.state.customer_store = customer_store
         app.state.service = qas01_service
         app.state.benchmark_lock = asyncio.Lock()
+        app.state.qas2_lock = asyncio.Lock()
+        app.state.qas3_lock = asyncio.Lock()
         app.state.waybill_writer = WaybillWriter()
         await runner.start()
         try:
@@ -136,12 +140,14 @@ def create_app(
             customer_store.close()
 
     app = FastAPI(title="Escrow transaction API", lifespan=lifespan)
+    app.state.request_metrics = RequestMetrics()
     app.state.supabase_auth = (
         supabase_verifier
         if supabase_verifier is not None
         else SupabaseAuthVerifier.from_env()
     )
     install_customer_api(app)
+    install_admin_api(app)
 
     @app.exception_handler(service.TransactionConflict)
     async def conflict_handler(request, exc):
