@@ -1,0 +1,27 @@
+{
+  "python": "3.12.16 (main, Nov 24 2026, 05:00:06) [GCC 14.2.0]",
+  "sqlite": "3.46.1",
+  "platform": "Linux-6.14.0-37-generic-x86_64-with-glibc2.41",
+  "packages": {
+    "typing-inspection": "0.4.5",
+    "psycopg": "3.3.9",
+    "starlette": "1.10.0",
+    "h11": "0.16.0",
+    "email-validator": "2.4.0",
+    "pip": "25.0.1",
+    "typing_extensions": "4.16.0",
+    "python-dotenv": "1.2.4",
+    "dnspython": "2.9.2",
+    "annotated-types": "0.8.0",
+    "anyio": "4.16.0",
+    "uvicorn": "0.54.0",
+    "idna": "3.20",
+    "opentelemetry-api": "1.45.2",
+    "click": "8.5.1",
+    "pydantic": "2.14.4",
+    "annotated-doc": "0.0.7",
+    "fastapi": "0.165.0",
+    "psycopg-binary": "3.3.9",
+    "pydantic_core": "2.50.5"
+  }
+}

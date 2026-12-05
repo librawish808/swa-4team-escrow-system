@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from ..transaction.repository import SqliteTransactionRepository
-
 
 class RequestGuard(ABC):
     @abstractmethod
@@ -18,8 +16,8 @@ class RequestGuard(ABC):
         """처음 요청이면 True, 이미 점유된 요청이면 False."""
 
 
-class SqliteRequestGuard(RequestGuard):
-    def __init__(self, repository: SqliteTransactionRepository) -> None:
+class SqlRequestGuard(RequestGuard):
+    def __init__(self, repository) -> None:
         self._repo = repository
         with repository.lock:
             repository.connection.execute(
@@ -41,7 +39,11 @@ class SqliteRequestGuard(RequestGuard):
     def claim_once(self, transaction_id: str, operation_type: str) -> bool:
         with self._repo.lock:
             cur = self._repo.connection.execute(
-                "INSERT OR IGNORE INTO operation_claims VALUES (?, ?)", (transaction_id, operation_type)
+                "INSERT INTO operation_claims VALUES (?, ?) ON CONFLICT DO NOTHING", (transaction_id, operation_type)
             )
             self._repo.commit_if_outside_atomic()  # atomic() 안이면 상태 저장과 함께 커밋
             return cur.rowcount == 1
+
+
+# Existing local QAS entrypoints keep their public import name.
+SqliteRequestGuard = SqlRequestGuard

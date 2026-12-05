@@ -1,0 +1,22 @@
+{
+  "client_platform": "macOS-26.7.1-arm64-arm-64bit",
+  "httpx_version": "0.28.1",
+  "transport": "HTTP/1.1 over SSH local port forwarding",
+  "url": "http://127.0.0.1:18081",
+  "released_at": "2026-12-01T03:42:42.592197+00:00",
+  "server_deadline": "2026-12-01T03:43:35.447012+00:00",
+  "requests": 1000,
+  "peak_client_inflight": 1000,
+  "launch_spread_ms": 112.8761658910662,
+  "total_seconds": 16.044261290924624,
+  "throughput_rps": 62.32758129946726,
+  "statuses": {
+    "202": 1000
+  },
+  "http_latency_ms": {
+    "p50": 12733.126625185832,
+    "p95": 15941.572250099853,
+    "p99": 15980.299583170563,
+    "max": 16000.188583042473
+  }
+}

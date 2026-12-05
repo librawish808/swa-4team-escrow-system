@@ -1,0 +1,7 @@
+escrow-qas01-20261201 Up 13 minutes
+escrow-qas01-optimized-trial2-20261201 Exited (0) 14 minutes ago
+escrow-qas01-optimized-trial1-20261201 Exited (0) 19 minutes ago
+escrow-qas01-baseline-20261201 Exited (0) 23 minutes ago
+escrow-qas01-trial1-20261201 Exited (0) 2 hours ago
+app-container Exited (0) 10 months ago
+restart=unless-stopped ports={"8000/tcp":[{"HostIp":"127.0.0.1","HostPort":"18081"}]}

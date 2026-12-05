@@ -6,12 +6,37 @@ from tempfile import TemporaryDirectory
 from threading import Event
 from unittest.mock import patch
 
-from fastapi.testclient import TestClient
-
 from app.main import create_app
+from fastapi.testclient import TestClient
 
 
 class Qas01ApiTests(unittest.TestCase):
+    def test_concurrent_waybill_replays_return_the_same_persisted_receipt(self):
+        with TemporaryDirectory() as directory:
+            app = create_app(
+                database_path=str(Path(directory) / "api.sqlite3"),
+                carrier_delay_seconds=3,
+            )
+            with TestClient(app) as client, ThreadPoolExecutor(max_workers=8) as pool:
+                tx = client.post(
+                    "/api/demo/transactions", json={"deadline_in_seconds": 30}
+                ).json()
+                path = f"/api/transactions/{tx['id']}/return-waybills"
+                body = {
+                    "actor_id": "buyer-demo",
+                    "request_id": "same-request",
+                    "waybill_no": "VALID-001",
+                }
+                responses = list(
+                    pool.map(lambda _: client.post(path, json=body), range(8))
+                )
+                self.assertEqual([r.status_code for r in responses], [202] * 8)
+                receipt_ids = {r.json()["receipts"][0]["id"] for r in responses}
+                self.assertEqual(len(receipt_ids), 1)
+                current = app.state.service.repository.get(tx["id"])
+                self.assertEqual(len(current["receipts"]), 1)
+                self.assertEqual(current["operations"], [])
+
     def test_benchmark_setup_does_not_block_live_api_event_loop(self):
         entered, release = Event(), Event()
 

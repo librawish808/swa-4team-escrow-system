@@ -1,5 +1,13 @@
 # Escrow · 안전거래 서비스
 
+## 공개 데모
+
+[HTTPS 데모 열기](https://ace-marked-tigers-appears.trycloudflare.com) · [배포·운영 안내](docs/PUBLIC-DEMO.md) · [검증 결과](docs/test-results/public-demo-20261203/REPORT.md)
+
+도메인 구매 없이 `tml-server`에서 실행한다. 실제 결제·송금·배송은 발생하지 않는다. 가상의 계정·배송 정보를 사용한다. 임시 주소는 터널 재생성 시 바뀔 수 있다.
+
+공개 데모의 계정·세션·거래 데이터는 Supabase PostgreSQL의 `escrow_customer` 스키마에 저장한다. 기존 SQLite 데이터는 원본을 보존하고 이전했다. [데이터 이전 검증](docs/test-results/supabase-20261203/REPORT.md).
+
 ## 사용자 화면
 
 - `/` — 서비스 소개, 구매자·판매자 이용 안내, 자주 묻는 질문
@@ -50,6 +58,8 @@ npm run dev
 
 고객 API는 `/api/customer`를 사용한다. 기본 DB는 `backend/data/customer.sqlite3`이며 `CUSTOMER_DB_PATH`로 변경할 수 있다. 계정·세션·거래와 테스트 은행·택배 기록은 재시작 후에도 유지된다. 비밀번호는 salt를 포함한 scrypt 해시, 세션은 서버에 해시한 토큰으로 저장한다. 변경 요청은 세션에 연결된 CSRF 토큰을 요구한다.
 
+`CUSTOMER_POSTGRES_CONFIG`에 서버의 비공개 연결 설정 파일을 지정하면 고객 저장소가 PostgreSQL로 전환된다. `CUSTOMER_POSTGRES_SCHEMA`의 기본값은 `escrow_customer`다. 공개 데모에는 이 구성을 적용했다. 기존 자체 회원 인증을 유지하며 Supabase Auth로 계정을 전환하지 않는다.
+
 기본 요청 출처는 `http://localhost:3000`, `http://127.0.0.1:3000`이다. 다른 주소로 운영할 때는 `CUSTOMER_ALLOWED_ORIGINS`에 허용할 출처를 쉼표로 구분해 지정한다. HTTPS 환경에서는 `CUSTOMER_COOKIE_SECURE=true`로 설정한다. 인증 요청은 이메일별 15분당 10회, 접속 IP별 기본 200회로 제한하며 공유 프록시 환경의 IP 한도는 `CUSTOMER_AUTH_IP_LIMIT`로 조정한다. 전달받은 IP 헤더를 임의로 신뢰하지 않는다. 실제 금융 연동과 외부 공개 배포는 별도 구성이 필요하다. QAS 시연 API는 로컬 기술 검증용으로 유지된다.
 
 ## QAS-01 데모 흐름
@@ -75,7 +85,7 @@ cd backend
 
 ## 구현 범위
 
-고객 기능은 기존 거래 도메인의 등록·참여·입금 확인·운송장·구매확정·취소 서비스를 재사용하고, 인증 API와 사용자별 데이터를 연결한다. 고객 SQLite DB와 QAS 시연 DB는 분리된다. QAS-01 시연은 반품이 이미 승인되어 대금이 보류된 거래에서 시작한다.
+고객 기능은 기존 거래 도메인의 등록·참여·입금 확인·운송장·구매확정·취소 서비스를 재사용하고, 인증 API와 사용자별 데이터를 연결한다. 고객 DB와 QAS 시연 DB는 분리된다. QAS-01 시연은 반품이 이미 승인되어 대금이 보류된 거래에서 시작한다.
 
 DB 기본 위치는 `backend/data/escrow.sqlite3`이고 `ESCROW_DB_PATH`로 바꿀 수 있다. 접수·기한·지급/환불 지시·모의 은행 이체가 저장되므로 프로세스를 다시 실행해도 유지된다. 택배 대기 작업은 30초 점유 기한 후 인계할 수 있다. 운송장 접수는 DB 쓰기 트랜잭션 안에서 서버 시각으로 확정한다. 사용자가 보내는 시각으로 기한을 우회할 수 없다.
 

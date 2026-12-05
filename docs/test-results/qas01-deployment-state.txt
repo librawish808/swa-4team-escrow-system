@@ -1,0 +1,5 @@
+enabled
+active
+escrow-qas01-20261201 CPU=147.42% MEM=116.9MiB / 952.2MiB
+/escrow-qas01-20261201 running
+/escrow-qas01-trial1-20261201 exited

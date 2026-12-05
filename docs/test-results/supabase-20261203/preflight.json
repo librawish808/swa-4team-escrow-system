@@ -1,0 +1,11 @@
+{
+  "host": "aws-0-ap-northeast-2.pooler.supabase.com",
+  "port": 5432,
+  "reachable": true,
+  "tls_certificate_verified": true,
+  "tls": "TLSv1.3",
+  "ca_source": "https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt",
+  "ca_sha256": "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7",
+  "authenticated": false,
+  "application_migrated": false
+}

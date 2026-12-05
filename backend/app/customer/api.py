@@ -9,16 +9,26 @@ import sqlite3
 import uuid
 from typing import Literal
 
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from starlette.datastructures import MutableHeaders
 
-from ..transaction.models import TransactionStatus as S
 from ..transaction.models import InvalidTransition
+from ..transaction.models import TransactionStatus as S
 from ..transaction.repository import ConcurrentModificationError
-from .store import CustomerStore, SESSION_SECONDS, digest, now, password_hash, password_matches
+from .store import (
+    SESSION_SECONDS,
+    CustomerStore,
+    digest,
+    now,
+    password_hash,
+    password_matches,
+)
+from .supabase_auth import SupabaseAuthError, SupabaseAuthVerifier
 
 COOKIE = "escrow_customer_session"
 DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
@@ -32,7 +42,8 @@ class CustomerRoute(APIRoute):
                 return await original(request)
             except RequestValidationError:
                 return JSONResponse(status_code=422, content={"detail": "입력 형식을 확인하세요. 필수 항목과 글자 수, 금액을 확인해 주세요."})
-            except (ConcurrentModificationError, InvalidTransition, sqlite3.IntegrityError):
+            except (ConcurrentModificationError, InvalidTransition, sqlite3.IntegrityError,
+                    psycopg.IntegrityError, psycopg.errors.SerializationFailure, psycopg.errors.DeadlockDetected):
                 return JSONResponse(status_code=409, content={"detail": "거래가 변경되었습니다. 현재 상태를 확인한 뒤 다시 시도하세요."})
             except sqlite3.OperationalError:
                 return JSONResponse(status_code=503, content={"detail": "저장 결과를 확인할 수 없습니다. 잠시 후 거래 상태를 새로고침해 주세요."})
@@ -103,12 +114,47 @@ def store(request: Request) -> CustomerStore:
     return request.app.state.customer_store
 
 
+def supabase_auth(request: Request) -> SupabaseAuthVerifier:
+    return getattr(request.app.state, "supabase_auth", None) or SupabaseAuthVerifier.from_env()
+
+
+def _extract_bearer_token(request: Request) -> str | None:
+    authorization = request.headers.get("authorization")
+    if not authorization:
+        return None
+    scheme, _, token = authorization.partition(" ")
+    if scheme.casefold() != "bearer":
+        return None
+    return token.strip()
+
+
+def _authenticate_bearer(request: Request, token: str, customer: CustomerStore) -> dict:
+    verifier = supabase_auth(request)
+    if not verifier.enabled:
+        raise HTTPException(401, "Supabase 인증이 구성되지 않았습니다.")
+    try:
+        identity = verifier.verify_token(token)
+    except SupabaseAuthError:
+        raise HTTPException(401, "로그인이 만료됐습니다. 다시 로그인해 주세요.")
+    with customer.atomic():
+        user = customer.resolve_supabase_user(
+            identity.subject,
+            identity.email,
+            identity.name,
+            email_verified=identity.email_verified,
+        )
+    return {"user": user, "csrf_token": "", "auth_method": "supabase"}
+
+
 def session(request: Request, customer: CustomerStore = Depends(store)):
+    bearer = _extract_bearer_token(request)
+    if bearer is not None:
+        return _authenticate_bearer(request, bearer, customer)
     with customer.atomic():
         value = customer.session(request.cookies.get(COOKIE))
     if not value:
         raise HTTPException(401, "로그인이 필요합니다.")
-    return value
+    return {**value, "auth_method": "local" if value["user"] else "anonymous"}
 
 
 def actor(value=Depends(session)):
@@ -122,6 +168,8 @@ def csrf(request: Request, value=Depends(session)):
     allowed = {v.strip() for v in os.environ.get("CUSTOMER_ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",") if v.strip()}
     if origin and origin not in allowed:
         raise HTTPException(403, "허용되지 않은 요청 출처입니다.")
+    if value.get("auth_method") == "supabase":
+        return value
     supplied = request.headers.get("x-csrf-token", "")
     if not supplied or not hmac.compare_digest(supplied.encode(), value["csrf_token"].encode()):
         raise HTTPException(403, "요청 인증이 만료됐습니다. 새로고침 후 다시 시도하세요.")
@@ -133,14 +181,22 @@ def cookie(response: Response, token: str):
                         secure=os.environ.get("CUSTOMER_COOKIE_SECURE", "").lower() in {"true", "1", "yes"})
 
 
+@router.get("/auth/config")
+def auth_config(request: Request):
+    return supabase_auth(request).public_config()
+
+
 @router.get("/session")
 def get_session(request: Request, response: Response, customer=Depends(store)):
+    bearer = _extract_bearer_token(request)
+    if bearer is not None:
+        return _authenticate_bearer(request, bearer, customer)
     with customer.atomic():
         value = customer.session(request.cookies.get(COOKIE))
         if not value:
             token, value = customer.new_session(request.cookies.get(COOKIE))
             cookie(response, token)
-        return value
+        return {**value, "auth_method": "local" if value["user"] else "anonymous"}
 
 
 def limit_auth(request, customer, email):
@@ -178,8 +234,10 @@ def login(body: Credentials, request: Request, response: Response, customer=Depe
     limit_auth(request, customer, email)
     with customer.atomic():
         row = customer.db.execute("SELECT id,password_hash FROM customer_users WHERE email=?", (email,)).fetchone()
-    encoded = row[1] if row else "scrypt$00000000000000000000000000000000$" + "0" * 128
-    if not password_matches(body.password, encoded) or not row:
+    dummy = "scrypt$00000000000000000000000000000000$" + "0" * 128
+    has_scrypt = bool(row and row[1].startswith("scrypt$"))
+    encoded = row[1] if has_scrypt else dummy
+    if not password_matches(body.password, encoded) or not has_scrypt:
         raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요.")
     with customer.atomic():
         token, value = customer.new_session(request.cookies.get(COOKIE), row[0])
@@ -189,8 +247,10 @@ def login(body: Credentials, request: Request, response: Response, customer=Depe
 
 @router.post("/auth/logout", dependencies=[Depends(csrf)])
 def logout(body: Payload, request: Request, response: Response, customer=Depends(store)):
-    with customer.atomic():
-        customer.db.execute("DELETE FROM customer_sessions WHERE token_hash=?", (digest(request.cookies.get(COOKIE, "")),))
+    cookie_token = request.cookies.get(COOKIE)
+    if cookie_token:
+        with customer.atomic():
+            customer.db.execute("DELETE FROM customer_sessions WHERE token_hash=?", (digest(cookie_token),))
     response.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax")
     return {"ok": True}
 
@@ -334,14 +394,25 @@ def cancel(transaction_id: str, body: Payload, user=Depends(actor), customer=Dep
         return customer.view(customer.repo.find_by_id(tx.id), user["id"])
 
 
+class CustomerHeadersMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/customer"):
+            return await self.app(scope, receive, send)
+
+        async def customer_headers(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers["Vary"] = "Cookie, Authorization"
+                headers["X-Content-Type-Options"] = "nosniff"
+            await send(message)
+
+        await self.app(scope, receive, customer_headers)
+
+
 def install_customer_api(app):
     app.include_router(router)
-
-    @app.middleware("http")
-    async def customer_headers(request: Request, call_next):
-        response = await call_next(request)
-        if request.url.path.startswith("/api/customer"):
-            response.headers["Cache-Control"] = "no-store"
-            response.headers["Vary"] = "Cookie"
-            response.headers["X-Content-Type-Options"] = "nosniff"
-        return response
+    app.add_middleware(CustomerHeadersMiddleware)

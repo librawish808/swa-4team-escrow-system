@@ -1,0 +1,18 @@
+{"at": "2026-12-02T04:53:23.996748+00:00", "receipts": {"PENDING": 280}, "holds": 0, "payouts": 0}
+{"at": "2026-12-02T04:54:08.997528+00:00", "receipts": {"PENDING": 940, "VALID": 60}, "holds": 0, "payouts": 0}
+{"at": "2026-12-02T04:54:53.998687+00:00", "receipts": {"PENDING": 880, "VALID": 120}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T04:55:38.999807+00:00", "receipts": {"PENDING": 820, "VALID": 180}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T04:56:24.000470+00:00", "receipts": {"PENDING": 760, "VALID": 240}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T04:57:09.001622+00:00", "receipts": {"PENDING": 700, "VALID": 300}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T04:57:54.002766+00:00", "receipts": {"PENDING": 640, "VALID": 360}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T04:58:39.003566+00:00", "receipts": {"PENDING": 580, "VALID": 420}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T04:59:24.004402+00:00", "receipts": {"PENDING": 520, "VALID": 480}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:00:09.005153+00:00", "receipts": {"PENDING": 460, "VALID": 540}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:00:54.006419+00:00", "receipts": {"PENDING": 400, "VALID": 600}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:01:39.007612+00:00", "receipts": {"PENDING": 340, "VALID": 660}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:02:24.008785+00:00", "receipts": {"PENDING": 280, "VALID": 720}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:03:09.009935+00:00", "receipts": {"PENDING": 220, "VALID": 780}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:03:54.010807+00:00", "receipts": {"PENDING": 160, "VALID": 840}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:04:39.011970+00:00", "receipts": {"PENDING": 100, "VALID": 900}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:05:24.013191+00:00", "receipts": {"PENDING": 40, "VALID": 960}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-02T05:06:09.013922+00:00", "receipts": {"VALID": 1000}, "holds": 1000, "payouts": 0}

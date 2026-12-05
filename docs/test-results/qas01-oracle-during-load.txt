@@ -1,0 +1,4 @@
+escrow-qas01-20261201 CPU=324.92% MEM=123.6MiB / 952.2MiB PIDS=47
+              total        used        free      shared  buff/cache   available
+Mem:          952Mi       453Mi        76Mi       1.0Mi       421Mi       330Mi
+Swap:            0B          0B          0B

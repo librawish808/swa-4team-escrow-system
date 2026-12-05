@@ -48,6 +48,15 @@ class TransactionService:
             transaction_id, actor_id, request_id, waybill_no, self.clock, self.policy
         )
 
+    def register_return_waybill_and_get_status(
+        self, transaction_id, actor_id, request_id, waybill_no
+    ):
+        with self.repository.write_sequence():
+            self.register_return_waybill(
+                transaction_id, actor_id, request_id, waybill_no
+            )
+            return self.get_transaction_status(transaction_id, actor_id)
+
     def evaluate(self, transaction_id, snapshot=None):
         # A stale pre-receipt read is deliberately supported: CAS failure forces a reread.
         for _ in range(20):
@@ -65,8 +74,7 @@ class TransactionService:
         raise DomainError("거래가 변경되고 있습니다. 다시 처리합니다.", 503)
 
     def process_due_deadlines(self):
-        for transaction_id in self.repository.find_due_deadlines(self.clock()):
-            self.evaluate(transaction_id)
+        return self.repository.evaluate_due_deadlines(self.clock(), self.policy)
 
     async def verify_receipt(self, receipt):
         try:
@@ -121,9 +129,7 @@ class TransactionService:
         except (TimeoutError, OSError):
             return TransferResult(request_key, TransferStatus.UNKNOWN)
 
-    def _evaluate_transfer_result(
-        self, operation: dict, result: TransferResult, now
-    ):
+    def _evaluate_transfer_result(self, operation: dict, result: TransferResult, now):
         return self.policy.evaluate(
             PolicyRequest(
                 request_id=operation["request_key"],
@@ -175,9 +181,7 @@ class TransactionService:
             else:
                 result = await self._submit_transfer(operation)
 
-            follow_up = self._evaluate_transfer_result(
-                operation, result, self.clock()
-            )
+            follow_up = self._evaluate_transfer_result(operation, result, self.clock())
             if Action.REPLAY_TRANSFER_SAME_KEY in follow_up.actions:
                 replay_result = await self._submit_transfer(operation)
                 follow_up = self._evaluate_transfer_result(

@@ -1,0 +1,28 @@
+{
+  "probes": [
+    {
+      "rtt_ms": 198.281,
+      "server_ahead_ms": 2099.231232
+    },
+    {
+      "rtt_ms": 215.812,
+      "server_ahead_ms": 2107.195392
+    },
+    {
+      "rtt_ms": 229.197,
+      "server_ahead_ms": 2115.425024
+    },
+    {
+      "rtt_ms": 223.005,
+      "server_ahead_ms": 2111.858944
+    },
+    {
+      "rtt_ms": 224.438,
+      "server_ahead_ms": 2112.54784
+    }
+  ],
+  "selected": {
+    "rtt_ms": 198.281,
+    "server_ahead_ms": 2099.231232
+  }
+}

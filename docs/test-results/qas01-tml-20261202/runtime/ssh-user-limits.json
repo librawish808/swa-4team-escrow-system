@@ -1,0 +1,26 @@
+[
+  {
+    "pid": 3512662,
+    "limits": [
+      "Max open files            1024                 1048576              files     "
+    ]
+  },
+  {
+    "pid": 3800754,
+    "limits": [
+      "Max open files            1024                 1048576              files     "
+    ]
+  },
+  {
+    "pid": 3805376,
+    "limits": [
+      "Max open files            1024                 1048576              files     "
+    ]
+  },
+  {
+    "pid": 3807818,
+    "limits": [
+      "Max open files            1024                 1048576              files     "
+    ]
+  }
+]

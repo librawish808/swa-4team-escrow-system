@@ -1,0 +1,20 @@
+test_arrival_after_hold_is_revisited_and_refunded (test_qas01_batch.DeadlineBatchTests.test_arrival_after_hold_is_revisited_and_refunded) ... ok
+test_batch_limit_does_not_lose_unprocessed_transactions (test_qas01_batch.DeadlineBatchTests.test_batch_limit_does_not_lose_unprocessed_transactions) ... ok
+test_close_allows_checked_out_transaction_to_finish_then_closes_connection (test_qas01_batch.DeadlineBatchTests.test_close_allows_checked_out_transaction_to_finish_then_closes_connection) ... ok
+test_close_is_idempotent (test_qas01_batch.DeadlineBatchTests.test_close_is_idempotent) ... ok
+test_closed_repository_rejects_future_reads_and_connections (test_qas01_batch.DeadlineBatchTests.test_closed_repository_rejects_future_reads_and_connections) ... ok
+test_concurrent_acceptance_and_replay_survive_failed_transaction (test_qas01_batch.DeadlineBatchTests.test_concurrent_acceptance_and_replay_survive_failed_transaction) ... ok
+test_delivered_lookup_after_hold_is_revisited_and_refunded (test_qas01_batch.DeadlineBatchTests.test_delivered_lookup_after_hold_is_revisited_and_refunded) ... ok
+test_delivered_receipt_creates_refund_instruction (test_qas01_batch.DeadlineBatchTests.test_delivered_receipt_creates_refund_instruction) ... ok
+test_first_hold_timestamp_survives_unknown_then_valid_lookup (test_qas01_batch.DeadlineBatchTests.test_first_hold_timestamp_survives_unknown_then_valid_lookup) ... ok
+test_invalid_result_after_hold_is_revisited_and_paid (test_qas01_batch.DeadlineBatchTests.test_invalid_result_after_hold_is_revisited_and_paid) ... ok
+test_missing_or_invalid_receipt_creates_one_payout_instruction (test_qas01_batch.DeadlineBatchTests.test_missing_or_invalid_receipt_creates_one_payout_instruction) ... ok
+test_pending_valid_unknown_and_manual_review_receipts_keep_funds_held (test_qas01_batch.DeadlineBatchTests.test_pending_valid_unknown_and_manual_review_receipts_keep_funds_held) ... ok
+test_policy_failure_rolls_back_all_decisions_in_batch (test_qas01_batch.DeadlineBatchTests.test_policy_failure_rolls_back_all_decisions_in_batch) ... ok
+test_repeated_sweep_leaves_existing_hold_version_and_events_unchanged (test_qas01_batch.DeadlineBatchTests.test_repeated_sweep_leaves_existing_hold_version_and_events_unchanged) ... ok
+test_sweep_does_not_decide_before_deadline (test_qas01_batch.DeadlineBatchTests.test_sweep_does_not_decide_before_deadline) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.059s
+
+OK

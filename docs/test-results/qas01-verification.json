@@ -1,0 +1,49 @@
+{
+  "evidence_consistent": true,
+  "checks": {
+    "requests_1000_unique": true,
+    "fixture_matches_requests": true,
+    "http_202_matches_db_receipts": true,
+    "http_500_has_no_receipt": true,
+    "all_accepted_verified_valid": true,
+    "all_accepted_held": true,
+    "no_payout_for_timely_receipts": true,
+    "database_invariants": true,
+    "snapshot_integrity_ok": true,
+    "snapshot_counts_match": true,
+    "snapshot_no_payout_for_receipts": true
+  },
+  "load_acceptance_passed": false,
+  "deadline_200ms_passed": false,
+  "accepted_transaction_safety_passed": true,
+  "final_audit_summary": {
+    "audited_at": "2026-11-30T19:59:56.611266+00:00",
+    "deadline": "2026-11-30T19:48:02.815971+00:00",
+    "transactions": 1000,
+    "receipts": 975,
+    "timely_receipts": 975,
+    "receipt_statuses": {
+      "VALID": 975
+    },
+    "hold_decisions": 975,
+    "observed_hold_completions": 975,
+    "deadline_to_hold_ms": {
+      "p50": 3222.658,
+      "p95": 6586.677,
+      "p99": 6816.104,
+      "max": 6910.037
+    },
+    "holds_within_200ms": 36,
+    "payout_instructions": 25,
+    "payout_transfers": 25,
+    "payout_instructions_for_timely_receipts": 0,
+    "payout_transfers_for_timely_receipts": 0,
+    "invariants": {
+      "passed": true,
+      "violations": [],
+      "checked_transactions": 1000,
+      "checked_operations": 25,
+      "checked_transfers": 25
+    }
+  }
+}

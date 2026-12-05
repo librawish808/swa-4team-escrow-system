@@ -1,0 +1,9 @@
+{
+  "checks": {
+    "non_interactive_input_rejected": true,
+    "failed_connection_redacts_secret_and_preserves_config": true,
+    "successful_check_uses_read_only_tls_and_private_config": true
+  },
+  "mocked_db_authentication": true,
+  "real_authentication_pending_user_password": true
+}

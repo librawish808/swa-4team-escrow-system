@@ -37,7 +37,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <meta name="color-scheme" content="light dark" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {process.env.PUBLIC_DEMO === "true" && (
+          <aside className="border-b border-[var(--border)] bg-[var(--blue-soft)] px-4 py-2 text-center text-xs leading-relaxed text-[var(--foreground)]">
+            공개 데모 · 실제 결제·송금·배송은 발생하지 않습니다. 가상의 계정·배송 정보를 사용해 주세요.
+          </aside>
+        )}
+        {children}
+      </body>
     </html>
   );
 }

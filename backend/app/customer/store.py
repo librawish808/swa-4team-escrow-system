@@ -9,7 +9,7 @@ import secrets
 import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -22,16 +22,45 @@ from ..external.errors import ExternalConnectionError
 from ..external.mock_bank import MockBankServer
 from ..external.mock_courier import MockCourierServer
 from ..reliability.policy import SimpleTransactionPolicy
-from ..reliability.request_guard import SqliteRequestGuard
+from ..reliability.request_guard import SqlRequestGuard
 from ..transaction.models import TransactionStatus as S
 from ..transaction.repository import SqliteTransactionRepository
 from ..transaction.service import TransactionService
 
 SESSION_SECONDS = 7 * 24 * 60 * 60
 
+CUSTOMER_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS customer_users (
+    id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+    password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_auth_identities (
+    provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    PRIMARY KEY (provider, subject));
+CREATE INDEX IF NOT EXISTS customer_auth_identities_user ON customer_auth_identities(user_id);
+CREATE TABLE IF NOT EXISTS customer_sessions (
+    token_hash TEXT PRIMARY KEY, user_id TEXT, csrf_token TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_auth_attempts (
+    key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at DOUBLE PRECISION NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_details (
+    transaction_id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL,
+    recipient_json TEXT, carrier TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_events (
+    id TEXT PRIMARY KEY, transaction_id TEXT NOT NULL, kind TEXT NOT NULL,
+    label TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(transaction_id, kind));
+CREATE TABLE IF NOT EXISTS customer_deposits (
+    transaction_id TEXT PRIMARY KEY, amount INTEGER NOT NULL, reference TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_transfers (
+    request_key TEXT PRIMARY KEY, transaction_id TEXT UNIQUE NOT NULL, kind TEXT NOT NULL,
+    amount INTEGER NOT NULL, status TEXT NOT NULL, reference TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_shipments (
+    waybill_no TEXT PRIMARY KEY, recipient TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS customer_session_expiry ON customer_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS customer_transaction_participants ON transactions(seller_id, buyer_id);
+"""
+
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def digest(value: str) -> str:
@@ -45,19 +74,30 @@ def password_hash(password: str, salt: str | None = None) -> str:
 
 
 def password_matches(password: str, encoded: str) -> bool:
-    _, salt, _ = encoded.split("$")
+    if not encoded or not isinstance(encoded, str):
+        return False
+    parts = encoded.split("$")
+    if len(parts) != 3 or parts[0] != "scrypt":
+        return False
+    _, salt, digest_hex = parts
+    if not salt or not digest_hex:
+        return False
+    try:
+        bytes.fromhex(salt)
+    except ValueError:
+        return False
     return hmac.compare_digest(password_hash(password, salt), encoded)
 
 
 class PersistentBank(MockBankServer):
     """The external system is a labeled sandbox; its receipts survive restarts."""
-    def __init__(self, store: "CustomerStore"):
+    def __init__(self, store: CustomerStore):
         super().__init__()
         self.store = store
 
     def make_deposit(self, transaction_id: str, amount: int) -> None:
         self.store.db.execute(
-            "INSERT OR IGNORE INTO customer_deposits VALUES (?, ?, ?, ?)",
+            "INSERT INTO customer_deposits VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (transaction_id, amount, f"TEST-DEP-{uuid.uuid4().hex}", now()),
         )
 
@@ -96,7 +136,7 @@ class PersistentBank(MockBankServer):
         return {"found": True, "requestKey": request_key, "transactionId": row[0], "kind": row[1], "amount": row[2], "status": row[3], "bankTxId": row[4]}
 
     def all_transfers(self):
-        rows = self.store.db.execute("SELECT request_key FROM customer_transfers ORDER BY rowid").fetchall()
+        rows = self.store.db.execute("SELECT request_key FROM customer_transfers ORDER BY created_at, request_key").fetchall()
         return [self.query_transfer(row[0]) for row in rows]
 
     def executed_transfers(self, transaction_id=None, kind=None):
@@ -107,7 +147,7 @@ class PersistentBank(MockBankServer):
 
 
 class PersistentCourier(MockCourierServer):
-    def __init__(self, store: "CustomerStore"):
+    def __init__(self, store: CustomerStore):
         super().__init__()
         self.store = store
 
@@ -126,8 +166,8 @@ class PersistentCourier(MockCourierServer):
 
 
 class CustomerStore:
-    def __init__(self, path: str):
-        if path != ":memory:":
+    def __init__(self, path: str = ":memory:", *, repository=None):
+        if repository is None and path != ":memory:":
             destination = Path(path).expanduser().resolve()
             destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             try:
@@ -137,35 +177,13 @@ class CustomerStore:
             else:
                 os.close(descriptor)
             path = str(destination)
-        self.repo = SqliteTransactionRepository(path)
+        self.repo = repository if repository is not None else SqliteTransactionRepository(path)
         self.db = self.repo.connection
-        self.db.execute("PRAGMA busy_timeout=10000")
-        self.db.executescript("""
-            CREATE TABLE IF NOT EXISTS customer_users (
-                id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-                password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS customer_sessions (
-                token_hash TEXT PRIMARY KEY, user_id TEXT, csrf_token TEXT NOT NULL, expires_at REAL NOT NULL);
-            CREATE TABLE IF NOT EXISTS customer_auth_attempts (
-                key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at REAL NOT NULL);
-            CREATE TABLE IF NOT EXISTS customer_details (
-                transaction_id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL,
-                recipient_json TEXT, carrier TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS customer_events (
-                id TEXT PRIMARY KEY, transaction_id TEXT NOT NULL, kind TEXT NOT NULL,
-                label TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(transaction_id, kind));
-            CREATE TABLE IF NOT EXISTS customer_deposits (
-                transaction_id TEXT PRIMARY KEY, amount INTEGER NOT NULL, reference TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS customer_transfers (
-                request_key TEXT PRIMARY KEY, transaction_id TEXT UNIQUE NOT NULL, kind TEXT NOT NULL,
-                amount INTEGER NOT NULL, status TEXT NOT NULL, reference TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS customer_shipments (
-                waybill_no TEXT PRIMARY KEY, recipient TEXT NOT NULL);
-            CREATE INDEX IF NOT EXISTS customer_session_expiry ON customer_sessions(expires_at);
-            CREATE INDEX IF NOT EXISTS customer_transaction_participants ON transactions(seller_id, buyer_id);
-        """)
+        if repository is None:
+            self.db.execute("PRAGMA busy_timeout=10000")
+        self.db.executescript(CUSTOMER_SCHEMA_SQL)
         self.db.commit()
-        self.guard = SqliteRequestGuard(self.repo)
+        self.guard = SqlRequestGuard(self.repo)
         self.bank = PersistentBank(self)
         self.courier = PersistentCourier(self)
         self.service = TransactionService(
@@ -199,6 +217,45 @@ class CustomerStore:
         row = self.db.execute("SELECT id,name,email FROM customer_users WHERE id=?", (user_id,)).fetchone()
         return {"id": row[0], "name": row[1], "email": row[2]} if row else None
 
+    def resolve_supabase_user(
+        self, subject: str, email: str, name: str, *, email_verified: bool = False
+    ) -> dict:
+        row = self.db.execute(
+            "SELECT user_id FROM customer_auth_identities WHERE provider=? AND subject=?",
+            ("supabase", subject),
+        ).fetchone()
+        if row:
+            existing_user = self.user(row[0])
+            if existing_user:
+                return existing_user
+        normalized_email = email.strip().casefold()
+        existing = self.db.execute(
+            "SELECT id FROM customer_users WHERE email=?",
+            (normalized_email,),
+        ).fetchone()
+        if existing:
+            if not email_verified:
+                raise HTTPException(
+                    403,
+                    "기존 계정과 연동하려면 이메일 인증이 필요합니다.",
+                )
+            self.db.execute(
+                "INSERT INTO customer_auth_identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                ("supabase", subject, existing[0], now()),
+            )
+            return self.user(existing[0])
+        user_id = uuid.uuid4().hex
+        stamp = now()
+        self.db.execute(
+            "INSERT INTO customer_users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, normalized_email, name, "!supabase", stamp),
+        )
+        self.db.execute(
+            "INSERT INTO customer_auth_identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            ("supabase", subject, user_id, stamp),
+        )
+        return self.user(user_id)
+
     def session(self, token):
         if not token:
             return None
@@ -223,13 +280,13 @@ class CustomerStore:
         if row and row[1] > stamp and row[0] >= limit:
             raise HTTPException(429, "로그인 시도가 많습니다. 15분 후 다시 시도하세요.")
         self.db.execute(
-            "INSERT INTO customer_auth_attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END, expires_at=CASE WHEN expires_at<=? THEN ? ELSE expires_at END",
+            "INSERT INTO customer_auth_attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN customer_auth_attempts.expires_at<=? THEN 1 ELSE customer_auth_attempts.attempts+1 END, expires_at=CASE WHEN customer_auth_attempts.expires_at<=? THEN ? ELSE customer_auth_attempts.expires_at END",
             (key, stamp + 900, stamp, stamp, stamp + 900),
         )
 
     def event(self, transaction_id, kind, label):
         stamp = now()
-        self.db.execute("INSERT OR IGNORE INTO customer_events VALUES (?,?,?,?,?)", (uuid.uuid4().hex, transaction_id, kind, label, stamp))
+        self.db.execute("INSERT INTO customer_events VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING", (uuid.uuid4().hex, transaction_id, kind, label, stamp))
         self.db.execute("UPDATE customer_details SET updated_at=? WHERE transaction_id=?", (stamp, transaction_id))
 
     def transaction(self, transaction_id, actor_id):
@@ -247,7 +304,7 @@ class CustomerStore:
         if tx.status == S.DEPOSIT_CONFIRMED and role == "seller": actions.append("register_waybill")
         if tx.status == S.WAYBILL_REGISTERED and role == "buyer": actions.append("confirm_purchase")
         if tx.status in (S.WAITING_BUYER, S.WAITING_DEPOSIT, S.DEPOSIT_CONFIRMED): actions.append("cancel")
-        events = self.db.execute("SELECT id,kind,label,created_at FROM customer_events WHERE transaction_id=? ORDER BY rowid", (tx.id,)).fetchall()
+        events = self.db.execute("SELECT id,kind,label,created_at FROM customer_events WHERE transaction_id=? ORDER BY created_at, id", (tx.id,)).fetchall()
         dep = self.db.execute("SELECT reference FROM customer_deposits WHERE transaction_id=?", (tx.id,)).fetchone()
         transfers = dict(self.db.execute("SELECT kind,reference FROM customer_transfers WHERE transaction_id=? AND status='DONE'", (tx.id,)).fetchall())
         def participant(user_id):

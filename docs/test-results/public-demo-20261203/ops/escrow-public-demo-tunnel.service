@@ -1,0 +1,15 @@
+[Unit]
+Description=Escrow public demo HTTPS Quick Tunnel
+After=escrow-public-demo-frontend.service
+Requires=escrow-public-demo-frontend.service
+
+[Service]
+WorkingDirectory=/home/tmluser2/escrow-public-demo-20261203/source
+UMask=0077
+LimitNOFILE=8192
+Restart=always
+RestartSec=10
+ExecStart=/usr/bin/python3 -u /home/tmluser2/escrow-public-demo-20261203/source/tools/public_demo/run_tunnel.py --base /home/tmluser2/escrow-public-demo-20261203
+
+[Install]
+WantedBy=default.target

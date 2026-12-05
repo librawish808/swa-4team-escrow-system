@@ -1,0 +1,74 @@
+{
+  "backup_directory": "/home/tmluser2/escrow-public-demo-20261203/backups/20261203T100436473437Z",
+  "customer_snapshot": "repeatable-read, read-only",
+  "all_ten_tables_restored_exactly": true,
+  "tables": {
+    "transactions": {
+      "rows": 3,
+      "target_rows": 3,
+      "content_matches": true,
+      "sha256": "ef85490fed1a6d62cb94c7b9616eb2b6284d914c729214d073c7d1d2e035c6a4"
+    },
+    "operation_claims": {
+      "rows": 2,
+      "target_rows": 2,
+      "content_matches": true,
+      "sha256": "4ce9a3ee26231af00c5a8c5f43dd03662864ae942a4a2cb01883502daeeedbeb"
+    },
+    "customer_users": {
+      "rows": 5,
+      "target_rows": 5,
+      "content_matches": true,
+      "sha256": "8e070f35bf8753c711bdbe321386a298a3e09a5e60fa33e6700727100e3b48ff"
+    },
+    "customer_sessions": {
+      "rows": 8,
+      "target_rows": 8,
+      "content_matches": true,
+      "sha256": "91c54033fefbc5b213c79954849dad9f7de9a9f6898bc209261c84288798aae3"
+    },
+    "customer_auth_attempts": {
+      "rows": 7,
+      "target_rows": 7,
+      "content_matches": true,
+      "sha256": "f8177aaab06f558761a6f9c1f67e721fc9c35e3a2731b9837030d3f9431564e4"
+    },
+    "customer_details": {
+      "rows": 3,
+      "target_rows": 3,
+      "content_matches": true,
+      "sha256": "cf74cf5d285051a15a0a636a3f67501b7791322dd02be8f41e191d37a7680786"
+    },
+    "customer_events": {
+      "rows": 11,
+      "target_rows": 11,
+      "content_matches": true,
+      "sha256": "5c30796340d6dce2e077e703d2e60ae907ef791635392d526d3ae2389904cbd5"
+    },
+    "customer_deposits": {
+      "rows": 2,
+      "target_rows": 2,
+      "content_matches": true,
+      "sha256": "fd7a761780a1348b5b8b8c8bf940708e32b66bee015d28e0e143020dc109fdb8"
+    },
+    "customer_transfers": {
+      "rows": 2,
+      "target_rows": 2,
+      "content_matches": true,
+      "sha256": "d78b808b67bebda5c6a8ba2337325dbb3c8f006493268a2e54b3433382d884fb"
+    },
+    "customer_shipments": {
+      "rows": 2,
+      "target_rows": 2,
+      "content_matches": true,
+      "sha256": "28a07bb829fbaf1e69492f6e2897ac9f2e5fa115cfefcce11103c0c71ac0c7a4"
+    }
+  },
+  "restored_schema_api_role_usage": {
+    "anon": false,
+    "authenticated": false,
+    "service_role": false
+  },
+  "temporary_restore_schema_removed": true,
+  "qas_backup_integrity": "ok"
+}

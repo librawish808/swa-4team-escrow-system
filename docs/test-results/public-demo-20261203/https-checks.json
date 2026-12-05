@@ -1,0 +1,37 @@
+{
+  "url": "https://ace-marked-tigers-appears.trycloudflare.com",
+  "at": "2026-12-03T02:04:47.408006+00:00",
+  "system_dns": true,
+  "tls_certificate_verified": true,
+  "checks": {
+    "/": {
+      "status": 200,
+      "expected": 200
+    },
+    "/api/customer/session": {
+      "status": 200,
+      "expected": 200,
+      "secure_httponly_cookie": true
+    },
+    "/api/customer/transactions": {
+      "status": 401,
+      "expected": 401
+    },
+    "/api/docs": {
+      "status": 404,
+      "expected": 404
+    },
+    "/api/benchmark": {
+      "status": 404,
+      "expected": 404
+    },
+    "/api/demo/reset": {
+      "status": 404,
+      "expected": 404
+    },
+    "/api/qas-03/health": {
+      "status": 404,
+      "expected": 404
+    }
+  }
+}

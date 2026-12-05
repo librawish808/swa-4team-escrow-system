@@ -1,0 +1,8 @@
+Collecting httpx2==2.16.2
+  Downloading httpx2-2.16.2-py3-none-any.whl.metadata (10.0 kB)
+Collecting httpcore2==2.16.2
+  Downloading httpcore2-2.16.2-py3-none-any.whl.metadata (28 kB)
+Downloading httpx2-2.16.2-py3-none-any.whl (97 kB)
+Downloading httpcore2-2.16.2-py3-none-any.whl (85 kB)
+Installing collected packages: httpx2, httpcore2
+Successfully installed httpcore2-2.16.2 httpx2-2.16.2

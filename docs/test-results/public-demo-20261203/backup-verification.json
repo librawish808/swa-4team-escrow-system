@@ -1,0 +1,19 @@
+{
+  "backup_directory": "/home/tmluser2/escrow-public-demo-20261203/backups/20261203T020331958838Z",
+  "restore_test": "temporary directory; live databases untouched",
+  "databases": {
+    "customer": {
+      "checksum_match": true,
+      "restored_integrity": "ok",
+      "transactions": 1,
+      "accounts": 2,
+      "completed_events": 1,
+      "transfers": 1
+    },
+    "qas": {
+      "checksum_match": true,
+      "restored_integrity": "ok",
+      "transactions": 0
+    }
+  }
+}

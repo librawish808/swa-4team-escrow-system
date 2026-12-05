@@ -1,0 +1,19 @@
+{
+  "url": "https://ace-marked-tigers-appears.trycloudflare.com",
+  "at": "2026-12-03T02:01:07.260Z",
+  "checks": {
+    "https_home_notice_and_mobile_layout": true,
+    "technical_routes_blocked": true,
+    "secure_cookie_guest_denial_csrf_and_origin": true,
+    "seller_signup_via_browser": true,
+    "invitation_buyer_signup_and_join_via_mobile": true,
+    "mock_deposit_shipment_confirmation_and_idempotency": true,
+    "refresh_persistence": true,
+    "technical_page_redirect": true,
+    "no_browser_exceptions": true
+  },
+  "synthetic_accounts": 2,
+  "synthetic_transactions": 1,
+  "transaction_id": "1f147915-a78d-4896-aebf-5105710a088d",
+  "final_status": "COMPLETED"
+}

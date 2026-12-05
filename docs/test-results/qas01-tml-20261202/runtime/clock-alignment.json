@@ -1,0 +1,59 @@
+{
+  "probes": [
+    {
+      "mac_before_ns": 1796187165957682000,
+      "server_ns": 1796187168121288075,
+      "mac_after_ns": 1796187166166398000,
+      "rtt_ms": 208.716,
+      "server_minus_mac_ms": 2059.248128,
+      "offset_lower_ms": 1954.890075,
+      "offset_upper_ms": 2163.606075
+    },
+    {
+      "mac_before_ns": 1796187166166427000,
+      "server_ns": 1796187168333986069,
+      "mac_after_ns": 1796187166380528000,
+      "rtt_ms": 214.101,
+      "server_minus_mac_ms": 2060.508672,
+      "offset_lower_ms": 1953.458069,
+      "offset_upper_ms": 2167.559069
+    },
+    {
+      "mac_before_ns": 1796187166380555000,
+      "server_ns": 1796187168567289059,
+      "mac_after_ns": 1796187166611080000,
+      "rtt_ms": 230.525,
+      "server_minus_mac_ms": 2071.471616,
+      "offset_lower_ms": 1956.209059,
+      "offset_upper_ms": 2186.734059
+    },
+    {
+      "mac_before_ns": 1796187166611102000,
+      "server_ns": 1796187168778994845,
+      "mac_after_ns": 1796187166830948000,
+      "rtt_ms": 219.846,
+      "server_minus_mac_ms": 2057.96992,
+      "offset_lower_ms": 1948.046845,
+      "offset_upper_ms": 2167.892845
+    },
+    {
+      "mac_before_ns": 1796187166830970000,
+      "server_ns": 1796187169016529003,
+      "mac_after_ns": 1796187167063892000,
+      "rtt_ms": 232.922,
+      "server_minus_mac_ms": 2069.097984,
+      "offset_lower_ms": 1952.637003,
+      "offset_upper_ms": 2185.559003
+    }
+  ],
+  "selected_min_rtt": {
+    "mac_before_ns": 1796187165957682000,
+    "server_ns": 1796187168121288075,
+    "mac_after_ns": 1796187166166398000,
+    "rtt_ms": 208.716,
+    "server_minus_mac_ms": 2059.248128,
+    "offset_lower_ms": 1954.890075,
+    "offset_upper_ms": 2163.606075
+  },
+  "scope": "Clock alignment only for host sample window and audit scheduling; HTTP and hold durations use their own host clock."
+}

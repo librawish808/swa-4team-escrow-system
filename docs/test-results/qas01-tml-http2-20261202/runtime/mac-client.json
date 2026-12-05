@@ -1,0 +1,10 @@
+{
+  "python": "3.12.16 (main, Oct 26 2026, 13:59:40) [Clang 23.1.3 ]",
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "httpx": "0.28.1",
+  "httpcore": "1.0.9",
+  "sources": {
+    "tools/qas01/client.py": "48eb02c4bb96796ee50455b8c4c261dc2175848cb5b210b6b070d88cfff41af9",
+    "tools/qas01/pool.py": "d6c46f4b834bdd6b12dbb5e74c696d5d82e1895cf9affbd0b0cde5c29a72f25e"
+  }
+}

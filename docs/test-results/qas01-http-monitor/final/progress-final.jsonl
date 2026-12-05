@@ -1,0 +1,17 @@
+{"at": "2026-12-01T04:05:23.108866+00:00", "receipts": {"PENDING": 952, "VALID": 48}, "holds": 0, "payouts": 0}
+{"at": "2026-12-01T04:06:08.117106+00:00", "receipts": {"PENDING": 892, "VALID": 108}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:06:53.136558+00:00", "receipts": {"PENDING": 832, "VALID": 168}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:07:38.164782+00:00", "receipts": {"PENDING": 772, "VALID": 228}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:08:23.187632+00:00", "receipts": {"PENDING": 712, "VALID": 288}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:09:08.195589+00:00", "receipts": {"PENDING": 652, "VALID": 348}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:09:53.232553+00:00", "receipts": {"PENDING": 592, "VALID": 408}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:10:38.278789+00:00", "receipts": {"PENDING": 532, "VALID": 468}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:11:23.300720+00:00", "receipts": {"PENDING": 472, "VALID": 528}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:12:08.346956+00:00", "receipts": {"PENDING": 412, "VALID": 588}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:12:53.392473+00:00", "receipts": {"PENDING": 352, "VALID": 648}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:13:38.438666+00:00", "receipts": {"PENDING": 292, "VALID": 708}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:14:23.442028+00:00", "receipts": {"PENDING": 232, "VALID": 768}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:15:08.449768+00:00", "receipts": {"PENDING": 172, "VALID": 828}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:15:53.466131+00:00", "receipts": {"PENDING": 112, "VALID": 888}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:16:38.497162+00:00", "receipts": {"PENDING": 52, "VALID": 948}, "holds": 1000, "payouts": 0}
+{"at": "2026-12-01T04:17:23.498925+00:00", "receipts": {"VALID": 1000}, "holds": 1000, "payouts": 0}

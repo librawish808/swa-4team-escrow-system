@@ -1,0 +1,21 @@
+test_api_roles_cannot_use_customer_schema (tests.test_customer_postgres.CustomerPostgresTests.test_api_roles_cannot_use_customer_schema) ... ok
+test_authentication_csrf_and_origin_are_enforced (tests.test_customer_postgres.CustomerPostgresTests.test_authentication_csrf_and_origin_are_enforced) ... ok
+test_concurrent_invitation_acceptance_has_one_winner (tests.test_customer_postgres.CustomerPostgresTests.test_concurrent_invitation_acceptance_has_one_winner) ... ok
+test_connection_can_reopen_before_the_next_unit_of_work (tests.test_customer_postgres.CustomerPostgresTests.test_connection_can_reopen_before_the_next_unit_of_work) ... ok
+test_funded_cancellation_refunds_once_and_cannot_pay_out (tests.test_customer_postgres.CustomerPostgresTests.test_funded_cancellation_refunds_once_and_cannot_pay_out) ... ok
+test_invitation_limits_preview_and_allows_exactly_one_buyer (tests.test_customer_postgres.CustomerPostgresTests.test_invitation_limits_preview_and_allows_exactly_one_buyer) ... ok
+test_logout_revokes_old_session_and_login_rotates_csrf (tests.test_customer_postgres.CustomerPostgresTests.test_logout_revokes_old_session_and_login_rotates_csrf) ... ok
+test_parameter_values_are_not_interpreted_as_sql (tests.test_customer_postgres.CustomerPostgresTests.test_parameter_values_are_not_interpreted_as_sql) ... ok
+test_restart_keeps_account_transaction_deposit_and_session (tests.test_customer_postgres.CustomerPostgresTests.test_restart_keeps_account_transaction_deposit_and_session) ... ok
+test_shipping_prevents_cancellation_and_buyer_cannot_ship (tests.test_customer_postgres.CustomerPostgresTests.test_shipping_prevents_cancellation_and_buyer_cannot_ship) ... ok
+test_sqlite_copy_preserves_all_fields_and_rejects_overwrite (tests.test_customer_postgres.CustomerPostgresTests.test_sqlite_copy_preserves_all_fields_and_rejects_overwrite) ... ok
+test_two_instances_accept_exactly_one_buyer (tests.test_customer_postgres.CustomerPostgresTests.test_two_instances_accept_exactly_one_buyer) ... ok
+test_two_instances_confirm_with_one_transfer (tests.test_customer_postgres.CustomerPostgresTests.test_two_instances_confirm_with_one_transfer) ... ok
+test_two_users_complete_and_replay_purchase_without_second_transfer (tests.test_customer_postgres.CustomerPostgresTests.test_two_users_complete_and_replay_purchase_without_second_transfer) ... ok
+test_unrelated_user_cannot_see_or_change_transaction (tests.test_customer_postgres.CustomerPostgresTests.test_unrelated_user_cannot_see_or_change_transaction) ... ok
+test_validation_and_actor_spoofing_do_not_create_transactions (tests.test_customer_postgres.CustomerPostgresTests.test_validation_and_actor_spoofing_do_not_create_transactions) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 27.982s
+
+OK
