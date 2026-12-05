@@ -1,34 +1,88 @@
 # Escrow · 안전거래 서비스
 
-## 공개 데모
+개인 간 중고·안전거래의 핵심 흐름(거래 등록 → 초대 참여 → 입금 확인 → 운송장 등록 → 구매확정/취소)과 **3대 품질 속성 시나리오(QAS-01 신뢰성 · QAS-02 정합성 · QAS-03 가용성·복구)**를 구현하고, 실시간 서버·성능 모니터링 및 브라우저 주도 E2E 네트워크 검증 대시보드까지 통합한 에스크로 시스템입니다.
 
-[HTTPS 데모 열기](https://ace-marked-tigers-appears.trycloudflare.com) · [배포·운영 안내](docs/PUBLIC-DEMO.md) · [검증 결과](docs/test-results/public-demo-20261203/REPORT.md)
+---
 
-도메인 구매 없이 `tml-server`에서 실행한다. 실제 결제·송금·배송은 발생하지 않는다. 가상의 계정·배송 정보를 사용한다. 임시 주소는 터널 재생성 시 바뀔 수 있다.
+## 공개 라이브 데모
 
-공개 데모의 계정·세션·거래 데이터는 Supabase PostgreSQL의 `escrow_customer` 스키마에 저장한다. 기존 SQLite 데이터는 원본을 보존하고 이전했다. [데이터 이전 검증](docs/test-results/supabase-20261203/REPORT.md).
+- **고정 HTTPS 주소**: **https://tml-lab-rtx5090.ison-krait.ts.net** (Tailscale Funnel 고정 HTTPS)
+- **운영 · 배포 문서**: [공개 데모 운영 안내](docs/PUBLIC-DEMO.md) · [배포 검증](docs/test-results/public-demo-20261203/REPORT.md) · [Supabase DB 이전 검증](docs/test-results/supabase-20261203/REPORT.md)
+- **주의**: 은행·택배는 모의(테스트) 시스템이며 실제 결제·송금·배송은 발생하지 않습니다.
 
-## 사용자 화면
+---
 
-- `/` — 서비스 소개, 구매자·판매자 이용 안내, 자주 묻는 질문
-- `/account` — 이메일 회원가입·로그인
-- `/transactions` — 내 거래 등록·조회, 구매자 초대, 테스트 입금, 운송장 등록, 구매확정·취소
-- `/join?token=…` — 초대된 상품·금액 확인, 로그인, 배송지 입력·참여
-- `/demo/qas-01` — 기존 QAS-01 신뢰성 기술 시연
-- `/qas-03` — 기존 QAS-03 가용성·복구 기술 시연
+## 시스템 아키텍처
 
-사용자 화면은 화면 크기와 시스템 밝기 설정에 대응한다. 회원 계정과 거래·배송지·처리 기록은 서버에 저장되며, 로그인한 계정이 참여한 거래만 조회·처리할 수 있다. 은행과 택배만 테스트 시스템을 사용한다. 실제 입금·송금·택배 접수·배송 조회는 발생하지 않는다.
+```text
+Browser (Next.js App · @supabase/supabase-js)
+   │  HTTPS (Tailscale Funnel)
+   ▼
+Next.js 16 Frontend (127.0.0.1:18100, /api/* reverse proxy)
+   │
+   ▼
+FastAPI Backend (127.0.0.1:18101, app.public_demo:app / app.main:app)
+   ├── Supabase Auth JWKS (ES256/RS256) JWT 검증 + 로컬 HttpOnly 쿠키/CSRF 폴백
+   ├── Supabase PostgreSQL 17 (escrow_customer 전용 스키마, TLS verify-full) / 로컬 SQLite
+   └── Admin Telemetry (CPU · RAM · GPU · Disk · API 지연) + QAS-01/02/03 격리 샌드박스
+```
 
-상품과 가격은 서비스 밖에서 합의한다. 판매자가 거래를 등록하고 초대 링크를 공유하면 구매자 한 명이 로그인·배송지 입력 후 참여한다. 공개 상품 목록과 채팅은 제공하지 않는다.
+---
 
-## QAS-01 신뢰성 시연
+## 화면 및 라우트 구성
 
-반품 승인된 100,000원 거래에서 **구매자의 마감 직전 운송장 접수와 자동 판매자 지급이 겹치는 경우**를 구현한다. 브랜치는 `feature/qas-01-reliability`다.
+| 경로 | 설명 |
+| --- | --- |
+| `/` | 서비스 소개, 구매자·판매자 이용 흐름 안내, FAQ |
+| `/account` | **Supabase Auth** 이메일/비밀번호 회원가입·로그인, 소셜 OAuth(설정 시), 관리자 로그인 |
+| `/auth/callback` | Supabase Auth PKCE(이메일 인증 / OAuth) 콜백 처리 |
+| `/transactions` | 내 거래 등록·목록 조회, 초대 링크 생성, 테스트 입금, 운송장 등록, 구매확정·취소 |
+| `/join?token=…` | 초대받은 상품·금액 확인, 로그인 후 배송지 입력 및 거래 참여 |
+| `/admin` | **관리자 전용 대시보드** (관리자 로그인 시 우상단 헤더 `관리자 대시보드` 버튼 표시) |
+| `/demo/qas-01`, `/qas-03` | 로컬 개발용 개별 QAS 기술 시연 페이지 *(공개 데모 모드에서는 홈으로 리디렉션)* |
 
-## 실행
+---
 
-Python 3.12 이상과 Node.js가 필요하다. 다음 명령은 저장소 루트에서 실행한다.
+## 주요 기능
 
+### 1. 사용자 안전거래 흐름
+1. 판매자가 회원가입·로그인 후 `/transactions`에서 상품명·설명·금액을 등록하고 초대 링크를 생성합니다.
+2. 구매자가 초대 링크(`/join?token=…`)로 접속해 로그인 및 배송지 정보를 입력하고 거래에 참여합니다.
+3. 구매자가 **테스트 입금하기**를 실행하면 테스트 은행 입금을 확인하고 `DEPOSIT_CONFIRMED` 상태로 전환합니다.
+4. 판매자가 택배사와 8–20자리 테스트 운송장 번호를 등록합니다 (`WAYBILL_REGISTERED`).
+5. 구매자가 **구매확정**하면 테스트 은행에 대금 지급을 정확히 1회 요청하고 거래를 완료합니다 (`COMPLETED`). 중복 요청에도 이중 지급은 발생하지 않습니다.
+6. 운송장 등록 전에는 참여자가 거래를 취소할 수 있으며, 입금 확인 후 취소 시 테스트 환불이 1회 실행됩니다.
+
+### 2. 인증 구조 (Supabase Auth + 관리자 + 로컬 폴백)
+- **Supabase Auth (공개 데모 기본)**:
+  - 프런트엔드는 `@supabase/supabase-js`(PKCE)로 인증하며, `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY` 또는 런타임 `GET /api/customer/auth/config`에서 설정을 로드합니다.
+  - 백엔드는 `Authorization: Bearer <JWT>`를 Supabase JWKS(`ES256`/`RS256`)로 검증하고(`iss`, `aud`, `exp`, `sub` 강제), `customer_auth_identities` 테이블로 기존 계정·거래와 안전하게 연결합니다(`email_verified === true`일 때만 기존 이메일 계정 연동 허용).
+- **로컬 쿠키/CSRF 인증 (로컬 개발 폴백)**:
+  - Supabase 키가 미설정된 로컬 환경에서는 scrypt 해시 비밀번호 + `HttpOnly` 세션 쿠키 + `X-CSRF-Token` 및 `Origin` 검증으로 동작합니다.
+- **관리자 전용 인증**:
+  - `/account` 로그인 화면에서 관리자 계정(기본 `admin` / `admin1234`, `ADMIN_USERNAME`·`ADMIN_PASSWORD`로 변경 가능)으로 로그인하면 `HttpOnly` 관리자 세션이 발급되며, 우상단에 **관리자 대시보드** 진입 버튼이 나타납니다.
+  - 내부 예약 이메일(`admin@escrow.local`)은 일반 회원가입 및 Supabase Bearer 연동에서 차단됩니다.
+
+### 3. 관리자 대시보드 (`/admin`) & QAS-01/02/03 검증
+- **실시간 서버 모니터** (3초 자동 갱신 · 일시정지 토글): 호스트 OS/업타임/Load Average, **CPU**(모델·코어/스레드·사용률), **RAM**, **GPU**(`nvidia-smi` 모델·VRAM·사용률·온도), **Disk**, DB 엔진
+- **서비스 · 성능 지표**: 누적 사용자, 활성 세션, 거래 현황 및 상태별 분포, 누적 거래액, 최근 API/거래 평균·p50·p95·최대 지연 및 오류율
+- **QAS-01 / QAS-02 / QAS-03 통합 테스트 러너** *(모든 테스트는 운영 DB와 완전히 격리된 임시 샌드박스에서 실행)*:
+
+| 시나리오 | 검증 목표 | 서버 내부 검증 | 브라우저 주도 E2E 네트워크 테스트 |
+| --- | --- | --- | --- |
+| **QAS-01 (신뢰성)** | 반품 마감 직전 운송장 접수와 자동 지급 경합 시 전건 보류(`HOLD`), 이중 지급 0건, 200ms 이내 판정 | 100건 표준 / 1,000건 스트레스 | 브라우저가 실제 HTTPS 요청 **30건** 병렬 발사 |
+| **QAS-02 (정합성)** | 판매자 운송장 등록 vs 구매자 취소 동시 경합 시 단일 승자 보장, 이중 실행 0건 | 50건 동시 경합 | 브라우저가 `waybill`+`cancel` **20건(40요청)** 동시 `Promise.all` 경합 발사 |
+| **QAS-03 (가용성·복구)** | 외부 은행 타임아웃·응답 유실·크래시 후 중복 지급 없이 전건 자동 복구 | 100건 장애·복구 | 브라우저가 장애 주입 결제확정 **20건** 병렬 발사 후 복구 검증 |
+
+- E2E 네트워크 테스트는 **브라우저 체감 RTT (`avg/p50/p95/max`)**, **서버 처리 시간 (`avg/p95`)**, **네트워크·프록시 오버헤드**, **처리량 (`req/s`)**, **도메인 불변식 결과**를 함께 표시합니다.
+
+---
+
+## 로컬 실행 방법
+
+Python 3.12+ (`uv` 권장)와 Node.js 20+가 필요합니다.
+
+### 1. 백엔드 실행
 ```sh
 cd backend
 uv venv --python 3.12
@@ -36,59 +90,72 @@ uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-다른 터미널에서 프런트엔드를 실행한다.
-
+### 2. 프런트엔드 실행 (별도 터미널)
 ```sh
 cd frontend
 npm ci
 npm run dev
 ```
 
-[사용자 화면](http://localhost:3000) · [기술 시연](http://localhost:3000/demo/qas-01) · [API 명세](http://127.0.0.1:8000/docs). 프런트엔드는 `/api` 요청을 백엔드로 전달한다. 백엔드 주소는 `BACKEND_URL`로 변경할 수 있다.
+- 사용자 화면: http://localhost:3000
+- 관리자 대시보드: http://localhost:3000/admin (`admin` / `admin1234`)
+- 로컬 기술 시연: http://localhost:3000/demo/qas-01 · http://localhost:3000/qas-03
+- OpenAPI 문서: http://127.0.0.1:8000/docs
 
-## 사용자 거래 흐름
+### 주요 환경변수
 
-1. 판매자 계정을 만들고 ‘내 거래’에서 합의한 상품·설명·금액을 등록한다.
-2. 생성된 초대 링크를 구매자에게 공유한다. 구매자는 다른 브라우저 세션에서 회원가입·로그인 후 거래 내용을 확인하고 배송지를 입력한다.
-3. 구매자가 ‘테스트 입금하기’를 누르면 테스트 은행의 입금 기록을 확인해 발송 대기 상태로 전환한다.
-4. 판매자가 택배사와 8–20자리 테스트 운송장 번호를 등록한다.
-5. 구매자가 상품 확인에 동의하고 구매확정하면 테스트 은행에 지급을 한 번 요청하고 거래를 완료한다. 같은 요청을 반복해도 지급 기록은 추가되지 않는다.
+| 변수명 | 기본값 | 설명 |
+| --- | --- | --- |
+| `CUSTOMER_DB_PATH` | `backend/data/customer.sqlite3` | 로컬 SQLite 고객 DB 경로 |
+| `CUSTOMER_POSTGRES_CONFIG` | *(미설정)* | 설정 시 Supabase PostgreSQL(`sslmode=verify-full`)로 전환 |
+| `CUSTOMER_POSTGRES_SCHEMA` | `escrow_customer` | PostgreSQL 전용 스키마명 |
+| `SUPABASE_URL` | *(미설정)* | Supabase 프로젝트 URL (JWKS 검증 활성화) |
+| `SUPABASE_ANON_KEY` | *(미설정)* | Supabase Publishable / Anon 키 (`/api/customer/auth/config` 제공) |
+| `SUPABASE_OAUTH_PROVIDERS` | `google,github` | 노출할 OAuth 제공자 목록 (빈 값이면 소셜 버튼 숨김) |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / `admin1234` | 관리자 대시보드 로그인 자격 증명 |
+| `CUSTOMER_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | 허용 출처 목록 (쉼표 구분) |
+| `CUSTOMER_COOKIE_SECURE` | `false` | HTTPS 운영 시 `true` |
+| `PUBLIC_DEMO` / `BACKEND_URL` | `false` / `http://127.0.0.1:8000` | 프런트엔드 빌드·프록시 설정 |
 
-운송장 등록 전에는 참여자가 취소할 수 있다. 입금 확인 후 취소하면 테스트 환불을 처리한다. 발송 후 반품·분쟁, 자동 구매확정과 기한에 따른 자동 취소는 고객 화면의 현재 범위에 포함하지 않는다.
+---
 
-고객 API는 `/api/customer`를 사용한다. 기본 DB는 `backend/data/customer.sqlite3`이며 `CUSTOMER_DB_PATH`로 변경할 수 있다. 계정·세션·거래와 테스트 은행·택배 기록은 재시작 후에도 유지된다. 비밀번호는 salt를 포함한 scrypt 해시, 세션은 서버에 해시한 토큰으로 저장한다. 변경 요청은 세션에 연결된 CSRF 토큰을 요구한다.
+## 테스트 및 검증
 
-`CUSTOMER_POSTGRES_CONFIG`에 서버의 비공개 연결 설정 파일을 지정하면 고객 저장소가 PostgreSQL로 전환된다. `CUSTOMER_POSTGRES_SCHEMA`의 기본값은 `escrow_customer`다. 공개 데모에는 이 구성을 적용했다. 기존 자체 회원 인증을 유지하며 Supabase Auth로 계정을 전환하지 않는다.
-
-기본 요청 출처는 `http://localhost:3000`, `http://127.0.0.1:3000`이다. 다른 주소로 운영할 때는 `CUSTOMER_ALLOWED_ORIGINS`에 허용할 출처를 쉼표로 구분해 지정한다. HTTPS 환경에서는 `CUSTOMER_COOKIE_SECURE=true`로 설정한다. 인증 요청은 이메일별 15분당 10회, 접속 IP별 기본 200회로 제한하며 공유 프록시 환경의 IP 한도는 `CUSTOMER_AUTH_IP_LIMIT`로 조정한다. 전달받은 IP 헤더를 임의로 신뢰하지 않는다. 실제 금융 연동과 외부 공개 배포는 별도 구성이 필요하다. QAS 시연 API는 로컬 기술 검증용으로 유지된다.
-
-## QAS-01 데모 흐름
-
-1. 반품 승인 거래를 생성한다. 실제 72시간을 기다리지 않도록 승인 안내 게시 시각을 앞당겨 마감까지 15초인 거래를 만든다.
-2. 마감 전에 `VALID-001`을 접수한다. 즉시 ‘운송장 확인 중’이 표시되고, 3초 뒤 ‘반품 진행’이 된다. 마감과 확인이 겹쳐도 판매자 지급은 보류된다.
-3. 반품 도착을 누르면 모의 택배사의 도착 기록을 반영하고 구매자 환불을 한 번 실행한다.
-4. `INVALID-001`과 `WRONG-001`은 운송장 무효·수취인 불일치다. 다른 유효·확인 중 접수가 없으면 마감 후 판매자에게 지급한다.
-5. `TIMEOUT-001`은 응답 없음이다. 총 3회 조회하고, 조회 사이에는 1초를 기다린다. 한도에 이르면 ‘담당자 확인 필요’로 지급 보류를 유지한다. 횟수·간격은 데모 설정값이다.
-6. ‘100건 검증’은 접수 시각을 마감 50ms 전으로 고정하고 오래된 거래 상태로 지급을 시도하는 경합을 재현한다. 택배 응답은 실제 3초 지연시킨다.
-
-## 검증
-
+### 백엔드 핵심 스위트 (고객 · Supabase Auth · 관리자 · E2E · 공개 데모)
 ```sh
 cd backend
-.venv/bin/python -m unittest discover -s tests -v
-.venv/bin/python -m app.benchmark
+.venv/bin/python -m unittest \
+  tests/test_customer_api.py \
+  tests/test_customer_headers.py \
+  tests/test_customer_auth_limits.py \
+  tests/test_supabase_auth.py \
+  tests/test_admin_dashboard.py \
+  tests/test_admin_e2e.py \
+  tests/test_public_demo.py -v
 ```
 
-고객 거래만 검증하려면 `.venv/bin/python -m unittest tests.test_customer_api -v`를 실행한다. 이 테스트는 임시 SQLite DB를 사용한다. 전체 테스트 중 QAS-02의 PostgreSQL 통합 테스트는 별도의 `backend/.env`와 테스트 DB가 필요하다.
+### QAS-01 / QAS-03 도메인 테스트 및 벤치마크
+```sh
+cd backend
+.venv/bin/python -m unittest tests/test_policy.py tests/test_reliability.py tests/test_chaos_and_invariants.py tests/test_availability.py tests/test_qas03_api.py -v
+.venv/bin/python -m app.benchmark
+```
+*(참고: `tests/test_api.py`, `tests/test_qas02.py`는 별도 `backend/.env` PostgreSQL 설정이, `tests/test_customer_postgres.py`는 `CUSTOMER_POSTGRES_CONFIG`가 필요합니다.)*
 
-100건 검증의 목표는 판매자 지급 지시·모의 은행 지급 각 0건, 지급 보류 100건, 마감 후 모든 보류 결정 200ms 이내다. 접수와 마감의 업무 시각은 통제하며, **공통 마감 처리 시작부터 각 보류 결정 완료까지 실제 경과 시간**을 잰다. 앞선 거래 처리 대기 시간도 포함한다. 이 수치에는 HTTP 전송과 운영 스케줄러 지연은 포함되지 않는다. 별도 통합 테스트가 실제 시계의 마감·자동 실행·3초 택배 대기 중 보류 결정을 검증한다.
+### 프런트엔드 정적 검증 및 빌드
+```sh
+cd frontend
+npm run lint
+npx tsc --noEmit
+PUBLIC_DEMO=true BACKEND_URL=http://127.0.0.1:18101 npm run build
+```
 
-## 구현 범위
+---
 
-고객 기능은 기존 거래 도메인의 등록·참여·입금 확인·운송장·구매확정·취소 서비스를 재사용하고, 인증 API와 사용자별 데이터를 연결한다. 고객 DB와 QAS 시연 DB는 분리된다. QAS-01 시연은 반품이 이미 승인되어 대금이 보류된 거래에서 시작한다.
+## 설계 문서 및 검증 기록
 
-DB 기본 위치는 `backend/data/escrow.sqlite3`이고 `ESCROW_DB_PATH`로 바꿀 수 있다. 접수·기한·지급/환불 지시·모의 은행 이체가 저장되므로 프로세스를 다시 실행해도 유지된다. 택배 대기 작업은 30초 점유 기한 후 인계할 수 있다. 운송장 접수는 DB 쓰기 트랜잭션 안에서 서버 시각으로 확정한다. 사용자가 보내는 시각으로 기한을 우회할 수 없다.
-
-은행과 택배는 모의 구현이다. `buyer-demo`·`seller-demo`는 시연용 참여자 식별자이며 로그인 인증을 대신하지 않는다. 거래 목록·거래 생성·택배 도착·검증 API는 로컬 시연용이다. 담당자 확인 목록까지 제공하고 수동 판정 UI는 구현하지 않는다.
-
-[QAS-01과 동시성 규칙](docs/QAS-01.md) · [구현 DCD](docs/qas-01-dcd.puml) · [C 정렬 검수 기록](docs/c-alignment-audit.md)
+- [QAS-01 신뢰성 설계 및 동시성 규칙](docs/QAS-01.md) · [QAS-01 DCD](docs/qas-01-dcd.puml) · [C 정렬 검수 기록](docs/c-alignment-audit.md)
+- [QAS-03 가용성·장애 복구 설계](docs/QAS-03.md)
+- [공개 데모 운영·백업·복구 안내](docs/PUBLIC-DEMO.md)
+- [Orca 병렬 오케스트레이션 워크플로 가이드](docs/orchestration-workflow.md)
+- [QAS-01 1,000건 HTTP/2 부하 검증 결과](docs/test-results/qas01-tml-http2-20261202/summary.json) · [Supabase PostgreSQL 이전 검증](docs/test-results/supabase-20261203/REPORT.md)
