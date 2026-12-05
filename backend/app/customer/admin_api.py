@@ -16,11 +16,13 @@ from ..benchmark import run_qas01, run_qas01_stress
 from ..qas03_demo import run_qas03
 from ..transaction.models import TransactionStatus as S
 from .admin_auth import ADMIN_EMAIL
+from .admin_e2e import e2e_router
 from .api import CustomerRoute, Payload, csrf, require_admin, store
 from .store import CustomerStore, now
 from .system_monitor import RequestMetrics, _percentile, collect_system_telemetry
 
 admin_router = APIRouter(prefix="/api/customer/admin", route_class=CustomerRoute)
+admin_router.include_router(e2e_router)
 
 
 class Qas1Request(Payload):
