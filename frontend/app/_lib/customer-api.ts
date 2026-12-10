@@ -40,13 +40,6 @@ export type AdminOverview = {
     recent_samples: { timestamp: string; method: string; path: string; status: number; duration_ms: number }[];
   };
 };
-export type AdminQasResponse = {
-  qas: "QAS-01" | "QAS-02" | "QAS-03";
-  mode?: string;
-  passed: boolean;
-  elapsed_ms: number;
-  result: Record<string, unknown>;
-};
 export type CustomerTransaction = {
   id: string; title: string; description: string; amount: number; status: string; role: "seller" | "buyer";
   seller: { id: string; name: string }; buyer: { id: string; name: string } | null;
@@ -132,9 +125,6 @@ export function adminLogin(username: string, password: string, signal?: AbortSig
 }
 export function getAdminOverview(signal?: AbortSignal): Promise<AdminOverview> {
   return customerRequest<AdminOverview>("/admin/overview", undefined, signal);
-}
-export function runAdminQas(qas: 1 | 2 | 3, body: Record<string, unknown>, signal?: AbortSignal): Promise<AdminQasResponse> {
-  return customerRequest<AdminQasResponse>(`/admin/qas/${qas}`, body, signal);
 }
 export function safeCustomerNext(value: string | null): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || /[\\\x00-\x20]/.test(value)) return "/transactions";

@@ -679,17 +679,6 @@
   list-style-position: inside;
 }
 
-.serverResultBlock {
-  display: grid;
-  gap: 10px;
-}
-
-.serverSectionLabel {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-}
-
 .emptyText {
   color: var(--muted-foreground);
   font-size: 13px;

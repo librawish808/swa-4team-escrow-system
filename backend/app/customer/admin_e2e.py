@@ -41,7 +41,7 @@ e2e_router = APIRouter(
 
 
 class Qas1E2EInitRequest(Payload):
-    runs: int = Field(default=30, ge=5, le=100)
+    runs: int = Field(default=30, ge=5, le=1000)
 
 
 class Qas1E2EWaybillRequest(Payload):
@@ -50,7 +50,7 @@ class Qas1E2EWaybillRequest(Payload):
 
 
 class Qas2E2EInitRequest(Payload):
-    runs: int = Field(default=20, ge=5, le=50)
+    runs: int = Field(default=20, ge=5, le=100)
 
 
 class Qas2E2EWaybillRequest(Payload):
@@ -63,7 +63,7 @@ class Qas2E2ECancelRequest(Payload):
 
 
 class Qas3E2EInitRequest(Payload):
-    runs: int = Field(default=20, ge=5, le=50)
+    runs: int = Field(default=20, ge=5, le=100)
 
 
 class Qas3E2EConfirmRequest(Payload):

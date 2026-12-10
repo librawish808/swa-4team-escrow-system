@@ -12,11 +12,9 @@ import {
   getAdminOverview,
   getCustomerSession,
   notifyCustomerSessionChanged,
-  runAdminQas,
   subscribeCustomerSessionChanges,
   transactionLabels,
   type AdminOverview,
-  type AdminQasResponse,
 } from "../_lib/customer-api";
 import {
   runE2eQas1,
@@ -24,6 +22,7 @@ import {
   runE2eQas3,
   type AdminE2eResult,
   type E2eProgress,
+  type E2eRunOptions,
 } from "../_lib/admin-e2e";
 import { signOutSupabase } from "../_lib/supabase-client";
 import styles from "./admin.module.css";
@@ -33,27 +32,51 @@ type AuthState = "checking" | "unauthenticated" | "forbidden" | "authorized" | "
 type QasKey = "qas1" | "qas2" | "qas3";
 
 type QasCardState = {
-  runningMode: string | null;
-  response: AdminQasResponse | null;
+  runningRuns: number | null;
   e2eProgress: E2eProgress | null;
   e2eResult: AdminE2eResult | null;
   error: string;
 };
 
 const INITIAL_QAS_STATE: Record<QasKey, QasCardState> = {
-  qas1: { runningMode: null, response: null, e2eProgress: null, e2eResult: null, error: "" },
-  qas2: { runningMode: null, response: null, e2eProgress: null, e2eResult: null, error: "" },
-  qas3: { runningMode: null, response: null, e2eProgress: null, e2eResult: null, error: "" },
+  qas1: { runningRuns: null, e2eProgress: null, e2eResult: null, error: "" },
+  qas2: { runningRuns: null, e2eProgress: null, e2eResult: null, error: "" },
+  qas3: { runningRuns: null, e2eProgress: null, e2eResult: null, error: "" },
 };
 
-const E2E_RUNNERS: Record<
-  QasKey,
-  (options: { onProgress?: (p: E2eProgress) => void; signal?: AbortSignal }) => Promise<AdminE2eResult>
-> = {
-  qas1: runE2eQas1,
-  qas2: runE2eQas2,
-  qas3: runE2eQas3,
-};
+const E2E_SCENARIOS: {
+  key: QasKey;
+  tag: AdminE2eResult["qas"];
+  title: string;
+  description: string;
+  runCounts: readonly [number, number];
+  run: (options: E2eRunOptions) => Promise<AdminE2eResult>;
+}[] = [
+  {
+    key: "qas1",
+    tag: "QAS-01",
+    title: "반품 마감 신뢰성",
+    description: "반품 마감 시각 직전 등록된 운송장이 스냅샷 지연 중에도 지급 보류(HOLD)로 판정되고 불변식을 만족하는지 검증합니다.",
+    runCounts: [30, 1000],
+    run: runE2eQas1,
+  },
+  {
+    key: "qas2",
+    tag: "QAS-02",
+    title: "동시 요청 정합성",
+    description: "운송장 등록과 거래 취소 요청이 동시에 경합할 때 단일 승자만 확정되고 이중 실행이 0건인지 검증합니다.",
+    runCounts: [20, 100],
+    run: runE2eQas2,
+  },
+  {
+    key: "qas3",
+    tag: "QAS-03",
+    title: "장애 복구 가용성",
+    description: "은행 연결 실패와 응답 유실 후 중복 지급 없이 전건 복구되는지 검증합니다.",
+    runCounts: [20, 100],
+    run: runE2eQas3,
+  },
+];
 
 const BYTES_PER_GIB = 1024 ** 3;
 
@@ -358,12 +381,12 @@ export default function AdminDashboardPage() {
   const [qasState, setQasState] = useState<Record<QasKey, QasCardState>>(INITIAL_QAS_STATE);
   const [switchingAccount, setSwitchingAccount] = useState(false);
   const manualControllerRef = useRef<AbortController | null>(null);
-  const qasControllersRef = useRef<Set<AbortController>>(new Set());
+  const qasControllersRef = useRef(new Map<QasKey, AbortController>());
 
   useEffect(() => {
     const controllers = qasControllersRef.current;
     return () => {
-      for (const controller of controllers) {
+      for (const controller of controllers.values()) {
         controller.abort();
       }
       controllers.clear();
@@ -487,59 +510,17 @@ export default function AdminDashboardPage() {
     }
   }
 
-  async function executeQas(
-    key: QasKey,
-    qas: 1 | 2 | 3,
-    modeKey: string,
-    body: Record<string, unknown>,
-  ) {
+  async function executeQasE2e({ key, run }: (typeof E2E_SCENARIOS)[number], runs: number) {
+    if (qasControllersRef.current.has(key)) return;
     const controller = new AbortController();
-    qasControllersRef.current.add(controller);
+    qasControllersRef.current.set(key, controller);
     setQasState((prev) => ({
       ...prev,
-      [key]: { ...prev[key], runningMode: modeKey, error: "" },
+      [key]: { runningRuns: runs, e2eProgress: null, e2eResult: null, error: "" },
     }));
     try {
-      const response = await runAdminQas(qas, body, controller.signal);
-      if (controller.signal.aborted) return;
-      setQasState((prev) => ({
-        ...prev,
-        [key]: { ...prev[key], runningMode: null, response, error: "" },
-      }));
-      void fetchOverview(controller.signal);
-    } catch (cause) {
-      if (controller.signal.aborted) return;
-      if (cause instanceof CustomerApiError) {
-        if (cause.status === 401) {
-          setAuthState("unauthenticated");
-          router.replace("/account?next=/admin");
-          return;
-        }
-        if (cause.status === 403) {
-          setAuthState("forbidden");
-          return;
-        }
-      }
-      const message =
-        cause instanceof Error ? cause.message : "테스트 실행 중 오류가 발생했습니다.";
-      setQasState((prev) => ({
-        ...prev,
-        [key]: { ...prev[key], runningMode: null, error: message },
-      }));
-    } finally {
-      qasControllersRef.current.delete(controller);
-    }
-  }
-
-  async function executeQasE2e(key: QasKey) {
-    const controller = new AbortController();
-    qasControllersRef.current.add(controller);
-    setQasState((prev) => ({
-      ...prev,
-      [key]: { ...prev[key], runningMode: "e2e", e2eProgress: null, error: "" },
-    }));
-    try {
-      const e2eResult = await E2E_RUNNERS[key]({
+      const e2eResult = await run({
+        runs,
         signal: controller.signal,
         onProgress: (progress) => {
           if (controller.signal.aborted) return;
@@ -552,7 +533,7 @@ export default function AdminDashboardPage() {
       if (controller.signal.aborted) return;
       setQasState((prev) => ({
         ...prev,
-        [key]: { ...prev[key], runningMode: null, e2eProgress: null, e2eResult, error: "" },
+        [key]: { ...prev[key], runningRuns: null, e2eProgress: null, e2eResult, error: "" },
       }));
       void fetchOverview(controller.signal);
     } catch (cause) {
@@ -572,10 +553,10 @@ export default function AdminDashboardPage() {
         cause instanceof Error ? cause.message : "E2E 네트워크 테스트 실행 중 오류가 발생했습니다.";
       setQasState((prev) => ({
         ...prev,
-        [key]: { ...prev[key], runningMode: null, e2eProgress: null, error: message },
+        [key]: { ...prev[key], runningRuns: null, e2eProgress: null, error: message },
       }));
     } finally {
-      qasControllersRef.current.delete(controller);
+      qasControllersRef.current.delete(key);
     }
   }
 
@@ -678,15 +659,6 @@ export default function AdminDashboardPage() {
         new Set([...Object.keys(transactionLabels), ...Object.keys(overview.business.status_counts)]),
       )
     : [];
-
-  const qas1Result = qasState.qas1.response?.result ?? null;
-  const qas2Result = qasState.qas2.response?.result ?? null;
-  const qas3Result = qasState.qas3.response?.result ?? null;
-
-  const qas1MaxDecisionMs = qas1Result
-    ? (readNum(qas1Result, "max_decision_ms") ?? readNum(qas1Result, "max_case_ms"))
-    : null;
-  const qas1Invariants = qas1Result ? readBool(qas1Result, "invariants_passed") : null;
 
   return (
     <ServiceShell active="admin">
@@ -1049,353 +1021,59 @@ export default function AdminDashboardPage() {
           <div className={styles.sectionHeader}>
             <h2 id="admin-qas-heading">3. QAS-01 / QAS-02 / QAS-03 통합 테스트 러너</h2>
             <span className={styles.sectionMeta}>
-              품질 속성 시나리오 라이브 검증 (최대 90초 타임아웃)
+              브라우저 E2E 검증 (요청당 최대 90초)
             </span>
           </div>
 
           <div className={styles.qasGrid}>
-            {/* QAS-01 */}
-            <article className={styles.qasCard}>
-              <div className={styles.qasHeader}>
-                <div>
-                  <span className={styles.qasTag}>QAS-01</span>
-                  <h3>반품 마감 신뢰성</h3>
-                </div>
-                {qasState.qas1.response && (
-                  <span
-                    className={styles.passBadge}
-                    data-passed={String(qasState.qas1.response.passed)}
-                  >
-                    {qasState.qas1.response.passed ? "통과" : "실패"}
-                  </span>
-                )}
-              </div>
-              <p className={styles.qasDesc}>
-                반품 마감 시각 직전 등록된 운송장이 스냅샷 지연 중에도 지급 보류(HOLD)로 판정되고 불변식을 만족하는지 검증합니다.
-              </p>
-              <div className={styles.qasActions}>
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  disabled={qasState.qas1.runningMode !== null}
-                  aria-busy={qasState.qas1.runningMode === "e2e"}
-                  onClick={() => void executeQasE2e("qas1")}
-                >
-                  <PendingLabel pending={qasState.qas1.runningMode === "e2e"} idle="E2E 네트워크 테스트 · 30건">
-                    실행 중…
-                  </PendingLabel>
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={qasState.qas1.runningMode !== null}
-                  aria-busy={qasState.qas1.runningMode === "standard"}
-                  onClick={() => void executeQas("qas1", 1, "standard", { mode: "standard" })}
-                >
-                  <PendingLabel pending={qasState.qas1.runningMode === "standard"} idle="100건 서버 검증">
-                    실행 중…
-                  </PendingLabel>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={qasState.qas1.runningMode !== null}
-                  aria-busy={qasState.qas1.runningMode === "stress"}
-                  onClick={() => void executeQas("qas1", 1, "stress", { mode: "stress" })}
-                >
-                  <PendingLabel pending={qasState.qas1.runningMode === "stress"} idle="1,000건 스트레스">
-                    실행 중…
-                  </PendingLabel>
-                </Button>
-              </div>
+            {E2E_SCENARIOS.map((scenario) => {
+              const { key, tag, title, description, runCounts } = scenario;
+              const { runningRuns, e2eProgress, e2eResult, error } = qasState[key];
 
-              {qasState.qas1.error && (
-                <Notice tone="error">
-                  <p>{qasState.qas1.error}</p>
-                </Notice>
-              )}
-
-              {qasState.qas1.runningMode === "e2e" && qasState.qas1.e2eProgress && (
-                <E2eProgressPanel progress={qasState.qas1.e2eProgress} />
-              )}
-
-              {qasState.qas1.e2eResult && <E2eResultPanel result={qasState.qas1.e2eResult} />}
-
-              {qasState.qas1.response && qas1Result && (
-                <div className={styles.serverResultBlock}>
-                  {qasState.qas1.e2eResult && (
-                    <span className={styles.serverSectionLabel}>서버 내부 검증 결과</span>
-                  )}
-                  <div className={styles.qasMetrics}>
-                    <div className={styles.qasMetric}>
-                      <span>hold_decisions</span>
-                      <strong>
-                        {formatRatio(
-                          readNum(qas1Result, "hold_decisions"),
-                          readNum(qas1Result, "runs"),
-                        )}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>payout_transfers</span>
-                      <strong>{formatCount(readNum(qas1Result, "payout_transfers"))}</strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>max_decision_ms</span>
-                      <strong>{formatMs(qas1MaxDecisionMs)}</strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>p50 / p95 / p99</span>
-                      <strong>
-                        {formatMs(readNum(qas1Result, "p50_ms"))} /{" "}
-                        {formatMs(readNum(qas1Result, "p95_ms"))} /{" "}
-                        {formatMs(readNum(qas1Result, "p99_ms"))}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>invariants_passed</span>
-                      <strong>
-                        {qas1Invariants === null ? "-" : qas1Invariants ? "통과" : "위반"}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>전체 소요 시간</span>
-                      <strong>{formatMs(qasState.qas1.response.elapsed_ms)}</strong>
+              return (
+                <article className={styles.qasCard} key={key}>
+                  <div className={styles.qasHeader}>
+                    <div>
+                      <span className={styles.qasTag}>{tag}</span>
+                      <h3>{title}</h3>
                     </div>
                   </div>
-                  <details className={styles.rawJson}>
-                    <summary>원본 JSON 결과 보기</summary>
-                    <pre>{JSON.stringify(qasState.qas1.response, null, 2)}</pre>
-                  </details>
-                </div>
-              )}
-            </article>
-
-            {/* QAS-02 */}
-            <article className={styles.qasCard}>
-              <div className={styles.qasHeader}>
-                <div>
-                  <span className={styles.qasTag}>QAS-02</span>
-                  <h3>동시 요청 정합성</h3>
-                </div>
-                {qasState.qas2.response && (
-                  <span
-                    className={styles.passBadge}
-                    data-passed={String(qasState.qas2.response.passed)}
-                  >
-                    {qasState.qas2.response.passed ? "통과" : "실패"}
-                  </span>
-                )}
-              </div>
-              <p className={styles.qasDesc}>
-                운송장 등록과 거래 취소 요청이 동시에 경합할 때 단일 승자만 확정되고 이중 실행이 0건인지 검증합니다.
-              </p>
-              <div className={styles.qasActions}>
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  disabled={qasState.qas2.runningMode !== null}
-                  aria-busy={qasState.qas2.runningMode === "e2e"}
-                  onClick={() => void executeQasE2e("qas2")}
-                >
-                  <PendingLabel
-                    pending={qasState.qas2.runningMode === "e2e"}
-                    idle="E2E 네트워크 테스트 · 20건(40요청)"
-                  >
-                    실행 중…
-                  </PendingLabel>
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={qasState.qas2.runningMode !== null}
-                  aria-busy={qasState.qas2.runningMode === "runs50"}
-                  onClick={() => void executeQas("qas2", 2, "runs50", { runs: 50 })}
-                >
-                  <PendingLabel pending={qasState.qas2.runningMode === "runs50"} idle="50건 서버 검증">
-                    실행 중…
-                  </PendingLabel>
-                </Button>
-              </div>
-
-              {qasState.qas2.error && (
-                <Notice tone="error">
-                  <p>{qasState.qas2.error}</p>
-                </Notice>
-              )}
-
-              {qasState.qas2.runningMode === "e2e" && qasState.qas2.e2eProgress && (
-                <E2eProgressPanel progress={qasState.qas2.e2eProgress} />
-              )}
-
-              {qasState.qas2.e2eResult && <E2eResultPanel result={qasState.qas2.e2eResult} />}
-
-              {qasState.qas2.response && qas2Result && (
-                <div className={styles.serverResultBlock}>
-                  {qasState.qas2.e2eResult && (
-                    <span className={styles.serverSectionLabel}>서버 내부 검증 결과</span>
-                  )}
-                  <div className={styles.qasMetrics}>
-                    <div className={styles.qasMetric}>
-                      <span>single_winner_count</span>
-                      <strong>
-                        {formatRatio(
-                          readNum(qas2Result, "single_winner_count"),
-                          readNum(qas2Result, "runs"),
-                        )}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>dual_execution_count</span>
-                      <strong>{formatCount(readNum(qas2Result, "dual_execution_count"))}</strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>waybill_wins / cancel_wins</span>
-                      <strong>
-                        {formatCount(readNum(qas2Result, "waybill_wins"))} /{" "}
-                        {formatCount(readNum(qas2Result, "cancel_wins"))}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>avg / p95 / max</span>
-                      <strong>
-                        {formatMs(readNum(qas2Result, "avg_ms"))} /{" "}
-                        {formatMs(readNum(qas2Result, "p95_ms"))} /{" "}
-                        {formatMs(readNum(qas2Result, "max_ms"))}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>전체 소요 시간</span>
-                      <strong>{formatMs(qasState.qas2.response.elapsed_ms)}</strong>
-                    </div>
+                  <p className={styles.qasDesc}>{description}</p>
+                  <div className={styles.qasActions}>
+                    {runCounts.map((runs, index) => {
+                      const pending = runningRuns === runs;
+                      const requestCount = key === "qas2" ? ` (${formatCount(runs * 2, "요청")})` : "";
+                      return (
+                        <Button
+                          key={runs}
+                          type="button"
+                          variant={index === 0 ? "default" : "secondary"}
+                          size="sm"
+                          disabled={runningRuns !== null}
+                          aria-busy={pending}
+                          onClick={() => void executeQasE2e(scenario, runs)}
+                        >
+                          <PendingLabel
+                            pending={pending}
+                            idle={`E2E 네트워크 테스트 · ${formatCount(runs)}${requestCount}`}
+                          >
+                            실행 중…
+                          </PendingLabel>
+                        </Button>
+                      );
+                    })}
                   </div>
-                  <details className={styles.rawJson}>
-                    <summary>원본 JSON 결과 보기</summary>
-                    <pre>{JSON.stringify(qasState.qas2.response, null, 2)}</pre>
-                  </details>
-                </div>
-              )}
-            </article>
 
-            {/* QAS-03 */}
-            <article className={styles.qasCard}>
-              <div className={styles.qasHeader}>
-                <div>
-                  <span className={styles.qasTag}>QAS-03</span>
-                  <h3>장애·크래시 복구 가용성</h3>
-                </div>
-                {qasState.qas3.response && (
-                  <span
-                    className={styles.passBadge}
-                    data-passed={String(qasState.qas3.response.passed)}
-                  >
-                    {qasState.qas3.response.passed ? "통과" : "실패"}
-                  </span>
-                )}
-              </div>
-              <p className={styles.qasDesc}>
-                외부 은행 타임아웃·응답 유실·서버 재시작 크래시 상황에서 중복 지급 없이 전건 자동 복구되는지 검증합니다.
-              </p>
-              <div className={styles.qasActions}>
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  disabled={qasState.qas3.runningMode !== null}
-                  aria-busy={qasState.qas3.runningMode === "e2e"}
-                  onClick={() => void executeQasE2e("qas3")}
-                >
-                  <PendingLabel pending={qasState.qas3.runningMode === "e2e"} idle="E2E 네트워크 테스트 · 20건">
-                    실행 중…
-                  </PendingLabel>
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={qasState.qas3.runningMode !== null}
-                  aria-busy={qasState.qas3.runningMode === "default"}
-                  onClick={() => void executeQas("qas3", 3, "default", {})}
-                >
-                  <PendingLabel pending={qasState.qas3.runningMode === "default"} idle="100건 서버 검증">
-                    실행 중…
-                  </PendingLabel>
-                </Button>
-              </div>
-
-              {qasState.qas3.error && (
-                <Notice tone="error">
-                  <p>{qasState.qas3.error}</p>
-                </Notice>
-              )}
-
-              {qasState.qas3.runningMode === "e2e" && qasState.qas3.e2eProgress && (
-                <E2eProgressPanel progress={qasState.qas3.e2eProgress} />
-              )}
-
-              {qasState.qas3.e2eResult && <E2eResultPanel result={qasState.qas3.e2eResult} />}
-
-              {qasState.qas3.response && qas3Result && (
-                <div className={styles.serverResultBlock}>
-                  {qasState.qas3.e2eResult && (
-                    <span className={styles.serverSectionLabel}>서버 내부 검증 결과</span>
+                  {error && (
+                    <Notice tone="error">
+                      <p>{error}</p>
+                    </Notice>
                   )}
-                  <div className={styles.qasMetrics}>
-                    <div className={styles.qasMetric}>
-                      <span>처리 중 유지 (held_processing)</span>
-                      <strong>
-                        {formatRatio(
-                          readNum(qas3Result, "held_processing"),
-                          readNum(qas3Result, "runs"),
-                        )}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>중복 요청 차단</span>
-                      <strong>{formatCount(readNum(qas3Result, "duplicates_blocked"))}</strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>장애 복구 완료 (recovered)</span>
-                      <strong>
-                        {formatRatio(
-                          readNum(qas3Result, "recovered"),
-                          readNum(qas3Result, "runs"),
-                        )}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>크래시 복구 (crash_recovered)</span>
-                      <strong>
-                        {formatRatio(
-                          readNum(qas3Result, "crash_recovered"),
-                          readNum(qas3Result, "crash_cases"),
-                        )}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>중복 / 누락 지급</span>
-                      <strong>
-                        {formatCount(readNum(qas3Result, "duplicate_payouts"))} /{" "}
-                        {formatCount(readNum(qas3Result, "missing_payouts"))}
-                      </strong>
-                    </div>
-                    <div className={styles.qasMetric}>
-                      <span>전체 소요 시간</span>
-                      <strong>{formatMs(qasState.qas3.response.elapsed_ms)}</strong>
-                    </div>
-                  </div>
-                  <details className={styles.rawJson}>
-                    <summary>원본 JSON 결과 보기</summary>
-                    <pre>{JSON.stringify(qasState.qas3.response, null, 2)}</pre>
-                  </details>
-                </div>
-              )}
-            </article>
+                  {e2eProgress && <E2eProgressPanel progress={e2eProgress} />}
+                  {e2eResult && <E2eResultPanel result={e2eResult} />}
+                </article>
+              );
+            })}
           </div>
         </section>
       </main>

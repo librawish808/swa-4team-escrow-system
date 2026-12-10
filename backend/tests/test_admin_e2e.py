@@ -131,6 +131,28 @@ class AdminE2EApiTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(missing.json()["detail"], admin_e2e.SESSION_NOT_FOUND_DETAIL)
 
+    def test_expanded_run_sizes_and_upper_bounds(self):
+        csrf_token = self._login_admin()
+        for qas, runs, items_key in (
+            ("qas1", 1000, "transaction_ids"),
+            ("qas2", 100, "cases"),
+            ("qas3", 100, "transaction_ids"),
+        ):
+            with self.subTest(qas=qas):
+                path = f"/admin/e2e/{qas}/init"
+                rejected = self._post(
+                    self.admin, path, {"runs": runs + 1}, csrf_token=csrf_token
+                )
+                self.assertEqual(rejected.status_code, 422, rejected.text)
+                initialized = self._post(
+                    self.admin, path, {"runs": runs}, csrf_token=csrf_token
+                )
+                self.assertEqual(initialized.status_code, 200, initialized.text)
+                payload = initialized.json()
+                self.assertEqual(payload["runs"], runs)
+                self.assertEqual(len(payload[items_key]), runs)
+                admin_e2e._manager.clear_all()
+
     def test_qas1_e2e_full_flow_and_cleanup(self):
         csrf_token = self._login_admin()
         runs = 30
