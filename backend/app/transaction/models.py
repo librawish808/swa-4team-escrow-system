@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Iterable, Optional
 
@@ -12,6 +12,7 @@ class TransactionStatus(str, Enum):
     WAITING_BUYER = "WAITING_BUYER"
     WAITING_DEPOSIT = "WAITING_DEPOSIT"
     DEPOSIT_CONFIRMED = "DEPOSIT_CONFIRMED"
+    WAYBILL_PROCESSING = "WAYBILL_PROCESSING"
     WAYBILL_REGISTERED = "WAYBILL_REGISTERED"
     PAYOUT_PROCESSING = "PAYOUT_PROCESSING"
     COMPLETED = "COMPLETED"
@@ -33,6 +34,16 @@ class Transaction:
     waybill_no: Optional[str] = None
     status: TransactionStatus = TransactionStatus.WAITING_BUYER
     version: int = 0  # 낙관적 락용 (저장할 때마다 1 증가)
+    return_context: Optional[dict] = field(default=None, repr=False, compare=False)
+    _stored_status: TransactionStatus = field(init=False, repr=False, compare=False)
+    _stored_buyer_id: Optional[str] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        self.remember_persisted()
+
+    def remember_persisted(self) -> None:
+        self._stored_status = self.status
+        self._stored_buyer_id = self.buyer_id
 
     @classmethod
     def create(cls, seller_id: str, amount: int) -> "Transaction":
@@ -60,7 +71,11 @@ class Transaction:
         self._move([TransactionStatus.WAITING_DEPOSIT], TransactionStatus.DEPOSIT_CONFIRMED)
 
     def mark_waybill_registered(self, waybill_no: str) -> None:
-        self._move([TransactionStatus.DEPOSIT_CONFIRMED], TransactionStatus.WAYBILL_REGISTERED)
+        self._move([TransactionStatus.WAYBILL_PROCESSING], TransactionStatus.WAYBILL_REGISTERED)
+        self.waybill_no = waybill_no
+
+    def start_waybill(self, waybill_no: str) -> None:
+        self._move([TransactionStatus.DEPOSIT_CONFIRMED], TransactionStatus.WAYBILL_PROCESSING)
         self.waybill_no = waybill_no
 
     def start_payout(self) -> None:
@@ -73,7 +88,7 @@ class Transaction:
         self._move([TransactionStatus.WAITING_BUYER, TransactionStatus.WAITING_DEPOSIT], TransactionStatus.CANCELLED)
 
     def start_refund(self) -> None:
-        self._move([TransactionStatus.DEPOSIT_CONFIRMED], TransactionStatus.REFUND_PROCESSING)
+        self._move([TransactionStatus.DEPOSIT_CONFIRMED, TransactionStatus.WAYBILL_REGISTERED], TransactionStatus.REFUND_PROCESSING)
 
     def complete_cancellation(self) -> None:
         self._move([TransactionStatus.REFUND_PROCESSING], TransactionStatus.CANCELLED)

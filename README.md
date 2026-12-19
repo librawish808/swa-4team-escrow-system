@@ -116,4 +116,4 @@ npm run lint && npx tsc --noEmit && npm run build
 
 ## 문서
 
-- [AI Agent 설치·운영 가이드 (INSTALL.md)](INSTALL.md) · [QAS-01 설계](docs/QAS-01.md) · [QAS-03 설계](docs/QAS-03.md) · [운영 안내](docs/PUBLIC-DEMO.md) · [오케스트레이션 워크플로](docs/orchestration-workflow.md)
+- [AI Agent 설치·운영 가이드 (INSTALL.md)](INSTALL.md) · [QAS-01 설계](docs/QAS-01.md) · [QAS-02 설계](docs/QAS-02.md) · [QAS-03 설계](docs/QAS-03.md) · [운영 안내](docs/PUBLIC-DEMO.md) · [오케스트레이션 워크플로](docs/orchestration-workflow.md)

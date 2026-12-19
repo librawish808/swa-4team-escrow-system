@@ -1,0 +1,73 @@
+
+@startuml EscrowUseCase
+
+title 에스크로 기반 안전 중고거래 시스템
+
+top to bottom direction
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle stickman
+skinparam nodesep 35
+skinparam ranksep 50
+
+skinparam usecase {
+    BackgroundColor #E8F0FF
+    BorderColor #7C9DD2
+}
+
+' =================================
+' System Boundary
+' =================================
+
+rectangle "에스크로 시스템" {
+
+    usecase "입금 확인" as UC3
+    usecase "운송장 등록" as UC4
+    usecase "구매확정 및 지급" as UC5
+    usecase "취소 및 환불" as UC6
+
+    ' Force vertical arrangement
+    UC3 -[hidden]down- UC4
+    UC4 -[hidden]down- UC5
+    UC5 -[hidden]down- UC6
+}
+
+' =================================
+' Actors
+' =================================
+
+actor "구매자" as Buyer
+actor "판매자" as Seller
+actor "외부 은행" as Bank
+actor "외부 택배 시스템" as Delivery
+
+' =================================
+' Left Actors
+' =================================
+
+Buyer -right- UC3
+Buyer -right- UC5
+Buyer -right- UC6
+
+Seller -right- UC4
+Seller -right- UC6
+
+' =================================
+' Right Actors
+' =================================
+
+UC3 -right- Bank
+UC5 -right- Bank
+UC6 -right- Bank
+
+UC4 -right- Delivery
+
+' =================================
+' Layout
+' =================================
+
+Buyer -[hidden]down- Seller
+Bank -[hidden]down- Delivery
+
+@enduml

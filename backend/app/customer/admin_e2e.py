@@ -455,13 +455,12 @@ def e2e_qas2_waybill(session_id: str, body: Qas2E2EWaybillRequest):
     with _manager.use(session_id, "qas2") as session:
         assert isinstance(session, Qas2E2ESession)
         started = time.perf_counter()
-        with session.store.atomic():
-            try:
-                res = session.store.service.register_waybill(
-                    body.transaction_id, session.seller_id, body.waybill_no
-                )
-            except TransactionNotFound as exc:
-                raise HTTPException(404, "거래를 찾을 수 없습니다.") from exc
+        try:
+            res = session.store.service.register_waybill(
+                body.transaction_id, session.seller_id, body.waybill_no
+            )
+        except TransactionNotFound as exc:
+            raise HTTPException(404, "거래를 찾을 수 없습니다.") from exc
         server_ms = round((time.perf_counter() - started) * 1000.0, 3)
         return {
             "transaction_id": body.transaction_id,
@@ -478,13 +477,12 @@ def e2e_qas2_cancel(session_id: str, body: Qas2E2ECancelRequest):
     with _manager.use(session_id, "qas2") as session:
         assert isinstance(session, Qas2E2ESession)
         started = time.perf_counter()
-        with session.store.atomic():
-            try:
-                res = session.store.service.cancel_transaction(
-                    body.transaction_id, session.buyer_id
-                )
-            except TransactionNotFound as exc:
-                raise HTTPException(404, "거래를 찾을 수 없습니다.") from exc
+        try:
+            res = session.store.service.cancel_transaction(
+                body.transaction_id, session.buyer_id
+            )
+        except TransactionNotFound as exc:
+            raise HTTPException(404, "거래를 찾을 수 없습니다.") from exc
         server_ms = round((time.perf_counter() - started) * 1000.0, 3)
         return {
             "transaction_id": body.transaction_id,

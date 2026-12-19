@@ -127,12 +127,15 @@ class SqliteTransactionRepository(TransactionRepository):
         with self._lock:
             cur = self._conn.execute(
                 """UPDATE transactions SET buyer_id=?, waybill_no=?, status=?, version=version+1
-                   WHERE id=? AND version=?""",
-                (tx.buyer_id, tx.waybill_no, tx.status.value, tx.id, tx.version),
+                   WHERE id=? AND version=? AND status=? AND seller_id=?
+                   AND (buyer_id=? OR (buyer_id IS NULL AND ? IS NULL))""",
+                (tx.buyer_id, tx.waybill_no, tx.status.value, tx.id, tx.version,
+                 tx._stored_status.value, tx.seller_id, tx._stored_buyer_id, tx._stored_buyer_id),
             )
             if cur.rowcount == 1:
                 self.commit_if_outside_atomic()
                 tx.version += 1
+                tx.remember_persisted()
                 return
             exists = self._conn.execute("SELECT 1 FROM transactions WHERE id=?", (tx.id,)).fetchone()
             if exists:
@@ -144,3 +147,4 @@ class SqliteTransactionRepository(TransactionRepository):
                 (tx.id, tx.seller_id, tx.buyer_id, tx.amount, tx.invite_token, tx.waybill_no, tx.status.value, tx.version),
             )
             self.commit_if_outside_atomic()
+            tx.remember_persisted()

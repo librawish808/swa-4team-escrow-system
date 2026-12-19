@@ -69,17 +69,15 @@ def run_qas02_benchmark(runs: int = 50) -> dict:
 
                     def do_waybill(tx_id=tx.id, wb=waybill_no, b=barrier):
                         b.wait(timeout=10)
-                        with temp_store.atomic():
-                            return temp_store.service.register_waybill(
-                                tx_id, "seller-qas02", wb
-                            )
+                        return temp_store.service.register_waybill(
+                            tx_id, "seller-qas02", wb
+                        )
 
                     def do_cancel(tx_id=tx.id, b=barrier):
                         b.wait(timeout=10)
-                        with temp_store.atomic():
-                            return temp_store.service.cancel_transaction(
-                                tx_id, "buyer-qas02"
-                            )
+                        return temp_store.service.cancel_transaction(
+                            tx_id, "buyer-qas02"
+                        )
 
                     race_started = time.perf_counter()
                     future_waybill = pool.submit(do_waybill)

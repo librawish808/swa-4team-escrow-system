@@ -49,6 +49,7 @@ export type CustomerTransaction = {
   events: { id: string; kind: string; label: string; created_at: string }[];
   bank: { mode: "test"; deposit_received: boolean; deposit_reference: string | null; payout_reference: string | null; refund_reference: string | null };
   available_actions: string[];
+  return?: { status: string; payment_held: boolean; deadline: string | null } | null;
 };
 export class CustomerApiError extends Error { constructor(message: string, public status: number) { super(message); this.name = "CustomerApiError"; } }
 async function send<T>(path: string, body?: unknown, csrf?: string, signal?: AbortSignal): Promise<T> {
@@ -130,7 +131,7 @@ export function safeCustomerNext(value: string | null): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || /[\\\x00-\x20]/.test(value)) return "/transactions";
   return value;
 }
-export const transactionLabels: Record<string,string> = { WAITING_BUYER: "구매자 참여 대기", WAITING_DEPOSIT: "입금 대기", DEPOSIT_CONFIRMED: "입금 확인 · 발송 대기", WAYBILL_REGISTERED: "배송 중 · 구매확정 대기", PAYOUT_PROCESSING: "판매대금 지급 확인 중", COMPLETED: "거래 완료", REFUND_PROCESSING: "환불 확인 중", CANCELLED: "거래 취소" };
+export const transactionLabels: Record<string,string> = { WAITING_BUYER: "구매자 참여 대기", WAITING_DEPOSIT: "입금 대기", DEPOSIT_CONFIRMED: "입금 확인 · 발송 대기", WAYBILL_PROCESSING: "운송장 확인 중", WAYBILL_REGISTERED: "배송 중 · 구매확정 대기", PAYOUT_PROCESSING: "판매대금 지급 확인 중", COMPLETED: "거래 완료", REFUND_PROCESSING: "환불 확인 중", CANCELLED: "거래 취소" };
 // Render system events by kind so previously saved labels use the current service copy.
 export const transactionEventLabels: Record<string, string> = {
   DEPOSIT_CONFIRMED: "입금이 확인됐어요",

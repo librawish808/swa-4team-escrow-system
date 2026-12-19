@@ -16,11 +16,13 @@ const completed = (item: CustomerTransaction) => ["COMPLETED", "CANCELLED"].incl
 type ListPosition = { filter: string; query: string; scrollY: number; focusId: string; ownerId: string | null };
 
 function nextStep(item: CustomerTransaction) {
+  if (item.return?.payment_held) return "반품을 확인하고 있어 판매자 지급을 보류하고 있습니다.";
   const seller = item.role === "seller";
   switch (item.status) {
     case "WAITING_BUYER": return "초대 링크를 구매자에게 보내 주세요. 로그인하고 배송지를 입력하면 참여할 수 있습니다.";
     case "WAITING_DEPOSIT": return seller ? "구매자의 입금 확인을 기다리고 있습니다." : "입금이 확인되면 판매자가 상품을 발송합니다.";
     case "DEPOSIT_CONFIRMED": return seller ? "상품을 발송한 뒤 택배사와 운송장 번호를 등록해 주세요." : "입금이 확인되었습니다. 판매자의 상품 발송을 기다리고 있습니다.";
+    case "WAYBILL_PROCESSING": return "운송장 등록을 접수했습니다. 택배사 확인이 끝날 때까지 취소와 구매확정을 기다려 주세요.";
     case "WAYBILL_REGISTERED": return seller ? "운송장이 등록되었습니다. 구매자의 상품 확인을 기다리고 있습니다." : "상품을 받은 뒤 상태를 확인해 주세요. 구매확정하면 판매자에게 대금 지급을 요청합니다.";
     case "PAYOUT_PROCESSING": return "구매확정을 접수했습니다. 판매대금 지급 결과를 확인하고 있습니다.";
     case "COMPLETED": return "구매확정과 판매자 대금 지급이 완료되었습니다.";
