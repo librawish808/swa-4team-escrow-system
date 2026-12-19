@@ -1,37 +1,55 @@
 @startuml UC4_UC6_ConcurrentRequests
 skinparam defaultFontName "Apple SD Gothic Neo"
 hide footbox
-title UC4·UC6 - 통합 고객 API 동시 요청 (운송장 요청이 먼저 잠금을 얻은 예)
+title UC4·UC6 - 운송장 등록과 취소의 동시 처리
+caption 보고서 5.3절 · 발표의 동시 경합 설계 (운송장 선점 성공 예)
 actor 판매자 as Seller
 actor 구매자 as Buyer
-participant "운송장 API" as A
-participant "취소 API" as C
-participant "CustomerStore / DB" as DB
-participant "TransactionService" as S
-participant "택배 Mock" as D
-Seller -> A : 운송장 등록 (클라이언트 버전 없음)
-A -> DB : atomic() / 요청 단위 잠금 획득
-Buyer -> C : 취소 요청 (클라이언트 버전 없음)
-C -> DB : atomic() 진입 대기
-note over A,DB
-SQLite BEGIN IMMEDIATE + 연결 잠금
-PostgreSQL 스키마 단위 advisory lock
+participant ":TransactionController" as C
+participant ":TransactionService" as S
+participant ":TransactionRepository" as R
+participant ":DeliveryPort" as D
+participant ":BankPort" as B
+note over S,R
+초기 상태 DEPOSIT_CONFIRMED, version=1
+운송장/환불 선점은 같은 거래의 상태·버전 조건으로 경합
+각 선점 트랜잭션은 외부 호출 전에 커밋
 end note
-A -> S : register_waybill(id, seller_id, waybill_no)
-S -> D : register_waybill(id, waybill_no)
-D --> S : 조회 성공
-S -> DB : WAYBILL_REGISTERED 저장\n서버가 읽은 version 조건 UPDATE
-S --> A : 성공
-A -> DB : 이벤트 저장 후 COMMIT / 잠금 해제
-A --> Seller : 등록 완료
-DB --> C : 잠금 획득 / 최신 거래 조회
-C -> S : cancel_transaction(id, actor_id)
-S -> S : 정책 검사: 운송장 등록 후 취소 거절
-S --> C : REJECTED
-C -> DB : 예외에 따른 ROLLBACK / 잠금 해제
-C --> Buyer : HTTP 409 (환불 호출 없음)
-note over C,S
-취소가 먼저 잠금을 얻어 환불을 시작하면 반대 요청이 거절됨
-통합 경로에는 WAYBILL_PROCESSING 선점 단계가 없음
+Seller -> C : registerWaybill(id, expectedVersion=1, waybillNo)
+C -> S : 판매자 인증 정보와 요청 전달
+Buyer -> C : cancelTransaction(id, expectedVersion=1)
+C -> S : 구매자 인증 정보와 요청 전달
+S -> S : 각 요청의 권한·허용 상태 검증
+S -> R : 운송장 선점: 상태·버전·판매자 조건 UPDATE
+note right of R
+DEPOSIT_CONFIRMED / v1
+-> WAYBILL_PROCESSING / v2
+조건부 UPDATE 성공 후 COMMIT
+end note
+R --> S : 운송장 선점 성공 (커밋 완료)
+S -> R : 환불 선점: DEPOSIT_CONFIRMED / v1 조건 UPDATE
+R --> S : 영향 행 0건 -> 선점 실패
+S --> C : 취소 충돌
+C --> Buyer : 409 Conflict (환불 호출 없음)
+S -> D : registerWaybill(id, waybillNo, requestKey)
+D --> S : 등록 결과
+alt 택배 등록 성공
+  S -> R : WAYBILL_PROCESSING / v2 확인 후 완료 저장
+  note right of R
+WAYBILL_REGISTERED / v3
+최종 저장 성공 후 COMMIT
+  end note
+  R --> S : 등록 완료
+  S --> C : 성공
+  C --> Seller : 운송장 등록 완료
+else 실패 또는 결과 미확인
+  S -> S : WAYBILL_PROCESSING 유지\n후속 확인 정책 적용
+  S --> C : 완료 미확정
+  C --> Seller : 처리 결과 확인 필요
+end
+note over S,B
+취소가 먼저 선점하면 REFUND_PROCESSING / v2를 커밋
+운송장 선점은 실패하여 택배를 호출하지 않음
+은행 환불 성공 확인 후 CANCELLED / v3로 완료
 end note
 @enduml
