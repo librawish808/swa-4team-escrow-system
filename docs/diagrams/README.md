@@ -3,19 +3,16 @@
 - `sequence.puml`: UC1~UC7 개별 시퀀스 원본 (한 파일에 7개 PlantUML 블록).
 - `usecase.puml`: 대표 기능 UC3~UC6의 참여 관계. 전체 기능 목록은 보고서 참고.
 
-## 원본 및 보완
+## 범위
 
-최지민의 로컬 `swa/sequence.puml`, `swa/usecase.puml`에서 가져왔다.
-로컬 원본은 변경하지 않았다. 저장소 사본에는 최종 설계와의 일치를 위해 다음을 반영했다.
+거래 생성부터 참여, 입금 확인, 운송장 등록, 구매 확정, 취소·환불, 상태 조회까지 UC1~UC7의 기본 흐름을 정리했다.
+반품·자동 마감·복구의 전체 세부 흐름은 포함하지 않는다. 외부 은행 및 택배 연동은 검증 환경에서 Mock을 사용한다.
 
-- UC4: 상태·버전·판매자 권한을 원자적으로 검사해 WAYBILL_PROCESSING을 저장·커밋한 다음 택배를 호출한다.
-- UC4: 성공 후 선점 상태·버전을 검사해 완료를 저장한다. 외부 실패·미확인 시 처리 중 상태를 유지한다.
-- UC5·UC6: 선점 기록과 처리 중 상태를 같은 DB 트랜잭션으로 커밋한 후 은행을 호출한다는 경계를 명시한다.
-- 유즈케이스 별칭은 보고서의 UC3 입금 확인, UC4 운송장 등록, UC5 구매확정 및 지급, UC6 취소·환불과 맞춘다.
+클래스와 메서드는 설계 수준으로 표기했다. 현재 다이어그램에는 QAS-02 개별 구현과 통합 거래 서비스의 흐름이 혼재하므로, 최종 구현과 일치하는 자료로 사용하기 전에 아래 차이를 반영해야 한다.
 
-클래스·메서드명은 설계 수준 표기이며 현재 Python 구현의 함수명과 일대일로 같다는 뜻은 아니다.
-UC1~UC7은 기본 흐름이며 반품·자동 마감·복구의 전체 세부 흐름을 포함하지 않는다.
-외부 연동은 프로젝트 검증 환경에서 Mock을 사용한다.
+- UC4의 `WAYBILL_PROCESSING` 선점 후 외부 호출 흐름은 `backend/app/transaction_service.py`의 QAS-02 구현에 해당한다. 통합 서비스인 `backend/app/transaction/service.py`는 택배 조회 후 운송장 등록 상태를 저장한다.
+- UC5·UC6의 `expectedVersion` 인자는 통합 서비스와 RequestGuard의 실제 호출 형식과 다르다.
+- UC5·UC6은 은행 호출 전 처리 중 상태를 저장하지만, 고객 API의 바깥 트랜잭션 때문에 실제 커밋 시점은 서비스 내부 저장 시점과 다를 수 있다.
 
 ## 렌더링
 
@@ -25,8 +22,6 @@ PlantUML CLI 사용 시:
 ```sh
 java -jar plantuml.jar -charset UTF-8 -tsvg docs/diagrams/sequence.puml docs/diagrams/usecase.puml
 ```
-
-Collaboration Diagram과 팀 공통 DCD 원본은 이번 업로드에 포함하지 않았다.
 
 ## 다이어그램 보기
 
