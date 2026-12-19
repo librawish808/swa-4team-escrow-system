@@ -1,0 +1,14 @@
+[Unit]
+Description=Escrow public customer demo API
+
+[Service]
+WorkingDirectory=/home/tmluser2/escrow-public-demo-20261203/source
+UMask=0077
+LimitNOFILE=8192
+Restart=on-failure
+RestartSec=5
+EnvironmentFile=/home/tmluser2/escrow-public-demo-20261203/backend.env
+ExecStart=/home/tmluser2/escrow-public-demo-20261203/python-runtime -m uvicorn app.public_demo:app --host 127.0.0.1 --port 18101 --workers 1 --no-access-log
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,12 @@
+test_crash_recovery_all_four_fault_injection_points (test_chaos_and_invariants.ChaosAndInvariantTests.test_crash_recovery_all_four_fault_injection_points) ... ok
+test_invariant_checker_detects_violations_and_verifies_money_conservation (test_chaos_and_invariants.ChaosAndInvariantTests.test_invariant_checker_detects_violations_and_verifies_money_conservation) ... ok
+test_stress_1000_cases_tail_latency_and_zero_invariant_violations (test_chaos_and_invariants.ChaosAndInvariantTests.test_stress_1000_cases_tail_latency_and_zero_invariant_violations) ... Executing <Task pending name='Task-17' coro=<ChaosAndInvariantTests.test_stress_1000_cases_tail_latency_and_zero_invariant_violations() running at /Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_chaos_and_invariants.py:30> wait_for=<Future pending cb=[Task.task_wakeup()] created at /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/base_events.py:181] created at /Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/runners.py:100> took 0.207 seconds
+ok
+test_total_external_outage_fail_safe_and_bulkhead_latency (test_chaos_and_invariants.ChaosAndInvariantTests.test_total_external_outage_fail_safe_and_bulkhead_latency) ... ok
+test_ui_db_monotonic_reads_and_symmetric_visibility (test_chaos_and_invariants.ChaosAndInvariantTests.test_ui_db_monotonic_reads_and_symmetric_visibility) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 4.273s
+
+OK
+QAS-01 1000-case stress: {'runs': 1000, 'payout_instructions': 0, 'payout_transfers': 0, 'hold_decisions': 1000, 'p50_ms': 0.056, 'p95_ms': 0.07, 'p99_ms': 0.118, 'max_case_ms': 1.982, 'total_batch_ms': 65.905, 'invariants_passed': True, 'invariant_violations': [], 'carrier_delay_seconds': 3.0, 'passed': True}

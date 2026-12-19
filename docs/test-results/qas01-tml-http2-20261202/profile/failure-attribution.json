@@ -1,0 +1,17 @@
+{
+  "failures": [
+    {
+      "id": "74e8caae-1f75-4b87-ab98-c78b4aa26890",
+      "connect_events": [],
+      "send_call_to_headers_start_ms": 5145.047208,
+      "elapsed_ms": 5151.774375
+    }
+  ],
+  "http": {
+    "p50": 5180.7307079434395,
+    "p95": 9298.591542057693,
+    "p99": 9696.586959064007,
+    "max": 9789.833917049691
+  },
+  "client_cpu_seconds": 6.448835
+}

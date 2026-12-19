@@ -1,0 +1,30 @@
+image=sha256:75167485feb88262a3fe2a0c2956e0b94ab629f2c8c971a7643223529a2a3821 args=["tools.observe:app","--host","0.0.0.0","--port","8000","--workers","1","--backlog","2048","--no-access-log"] memory=0 nanocpus=0 ulimits=[{"Hard":8192,"Name":"nofile","Soft":8192}]
+Python 3.12.16
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+dnspython==2.9.2
+email-validator==2.4.0
+fastapi==0.165.0
+h11==0.16.0
+idna==3.20
+opentelemetry-api==1.45.2
+psycopg==3.3.9
+psycopg-binary==3.3.9
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-dotenv==1.2.4
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.54.0
+CONTAINER ID   NAME                    CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O         PIDS
+81584a3ac9e5   escrow-qas01-20261201   3.25%     99.01MiB / 952.2MiB   10.40%    810kB / 1.18MB   3.33MB / 69.7MB   47
+d4cf94a97e12298dbb6afcbd6267ccf1116f797df6b9e90636f8ea1c2caf1ac2  /home/ubuntu/escrow-qas01-optimized-final2-20261201/app/repository.py
+ac20a3092006714cdf6a32305f2df334cb7f733ae6e9a2a4236aeb6fdaf8df40  /home/ubuntu/escrow-qas01-optimized-final2-20261201/app/service.py
+7522b4d9954f8a8e6837978500205ffec2e7a5356fd385fa1bfcf447ee97875d  /home/ubuntu/escrow-qas01-optimized-final2-20261201/app/main.py
+3819a679f0fd4029fabd9de5d7914b11a067c4182ad4b4e003b48e68a5ff0cfd  /home/ubuntu/escrow-qas01-optimized-final2-20261201/app/runner.py
+6543218d6c039de837a4a2e9a2a3347c16955df824d0b229ad832dbb3addc0e7  /home/ubuntu/escrow-qas01-optimized-final2-20261201/app/policy.py
+ce6cf704b409912727e0d531677e017c5543a1ea3849274ab25efe636d240583  /home/ubuntu/escrow-qas01-optimized-final2-20261201/tools/observe.py
+e2f9f8e1a8cc6842639a44320caed7e28b0df7a47ed5315e39d082aa4981fd34  /home/ubuntu/escrow-qas01-optimized-final2-20261201/tools/server.py

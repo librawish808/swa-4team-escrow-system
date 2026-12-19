@@ -1,0 +1,8 @@
+test_benchmark_setup_does_not_block_live_api_event_loop (test_qas01_api.Qas01ApiTests.test_benchmark_setup_does_not_block_live_api_event_loop) ... ok
+test_invalid_inputs_missing_transaction_and_unauthorized_submission (test_qas01_api.Qas01ApiTests.test_invalid_inputs_missing_transaction_and_unauthorized_submission) ... ok
+test_receipt_returns_immediately_then_both_participants_see_return_and_refund (test_qas01_api.Qas01ApiTests.test_receipt_returns_immediately_then_both_participants_see_return_and_refund) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.495s
+
+OK

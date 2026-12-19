@@ -1,0 +1,10 @@
+test_assignments_closure_order_and_retention_match_stock (backend.tests.test_qas01_client_pool.ClientPoolTests.test_assignments_closure_order_and_retention_match_stock) ... ok
+test_batched_socket_checks_detect_disconnect_expiry_and_reuse (backend.tests.test_qas01_client_pool.ClientPoolTests.test_batched_socket_checks_detect_disconnect_expiry_and_reuse) ... ok
+test_real_tcp_reuses_connections_and_recovers_after_cancellation (backend.tests.test_qas01_client_pool.ClientPoolTests.test_real_tcp_reuses_connections_and_recovers_after_cancellation) ... ok
+test_retaining_1000_connections_avoids_nested_idle_scans (backend.tests.test_qas01_client_pool.ClientPoolTests.test_retaining_1000_connections_avoids_nested_idle_scans) ... ok
+test_version_change_requires_explicit_revalidation (backend.tests.test_qas01_client_pool.ClientPoolTests.test_version_change_requires_explicit_revalidation) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.208s
+
+OK

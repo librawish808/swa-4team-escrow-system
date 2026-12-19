@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily backup of Escrow public demo
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

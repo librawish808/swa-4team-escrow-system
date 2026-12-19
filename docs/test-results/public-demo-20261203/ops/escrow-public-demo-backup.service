@@ -1,0 +1,7 @@
+[Unit]
+Description=Consistent backup of Escrow public demo databases
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/home/tmluser2/escrow-public-demo-20261203/python-runtime /home/tmluser2/escrow-public-demo-20261203/source/tools/public_demo/backup.py --base /home/tmluser2/escrow-public-demo-20261203

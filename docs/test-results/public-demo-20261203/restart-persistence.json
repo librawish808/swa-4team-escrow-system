@@ -1,0 +1,10 @@
+{
+  "url": "https://ace-marked-tigers-appears.trycloudflare.com",
+  "at": "2026-12-03T02:03:51.521Z",
+  "backend_restart": true,
+  "authenticated_session_persisted": true,
+  "transaction_persisted": true,
+  "transaction_id": "1f147915-a78d-4896-aebf-5105710a088d",
+  "status": "COMPLETED",
+  "completion_events": 1
+}

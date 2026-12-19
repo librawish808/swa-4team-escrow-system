@@ -1,0 +1,11 @@
+{
+  "app/main.py": "a4c9976d8da1ad72db0588072d2d84c3248a77570768e59910cc9b31d538fc6d",
+  "app/waybill_writer.py": "5848c2cad89fa26a4e7a5db25f4c0ae439143599bef035245ca4bbda0e02691d",
+  "app/customer/api.py": "b022ae26ab6803b33ecc37034c958f30c069ddf6a0c8808e0235ce4147186af4",
+  "app/service.py": "ac20a3092006714cdf6a32305f2df334cb7f733ae6e9a2a4236aeb6fdaf8df40",
+  "app/repository.py": "d4cf94a97e12298dbb6afcbd6267ccf1116f797df6b9e90636f8ea1c2caf1ac2",
+  "app/runner.py": "3819a679f0fd4029fabd9de5d7914b11a067c4182ad4b4e003b48e68a5ff0cfd",
+  "app/policy.py": "6543218d6c039de837a4a2e9a2a3347c16955df824d0b229ad832dbb3addc0e7",
+  "tools/observe.py": "ce6cf704b409912727e0d531677e017c5543a1ea3849274ab25efe636d240583",
+  "tools/monitor.py": "1d571d78e08db1f88713e132084a2f2aedd70e52bc34c67e9f6d8778f6305f53"
+}

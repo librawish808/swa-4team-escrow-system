@@ -1,0 +1,129 @@
+/* Modal Green brand primitives. These tokens are scoped to the customer service. */
+.customer-scope {
+  --brand-background: #040804;
+  --brand-surface: #131812;
+  --brand-foreground: #E3E5E1;
+  --brand-muted: #A8ABA6;
+  --brand-primary: #7FEE64;
+  --brand-primary-foreground: #040804;
+  --brand-border: #A8ABA626;
+  --background: var(--brand-background);
+  --surface: var(--brand-surface);
+  --foreground: var(--brand-foreground);
+  --muted-foreground: var(--brand-muted);
+  --primary: var(--brand-primary);
+  --primary-foreground: var(--brand-primary-foreground);
+  --border: var(--brand-border);
+  --muted: #20281E;
+  --secondary: #20281E;
+  --secondary-foreground: var(--foreground);
+  --input: #667360;
+  --ring: var(--brand-primary);
+  --destructive: #FFA89F;
+  --destructive-fill: #FF5964;
+  --destructive-foreground: #24070B;
+  --success: #BED8B8;
+  --warning: #E9C781;
+  --motion-press: 100ms;
+  --motion-control: 140ms;
+  --motion-field: 120ms;
+  --motion-panel: 180ms;
+  --motion-state: 200ms;
+  --motion-enter: 220ms;
+  --motion-check: 240ms;
+  --motion-ease: cubic-bezier(.2, .7, .2, 1);
+  --motion-fade-name: customer-fade;
+  --motion-enter-name: customer-enter;
+  --motion-check-name: customer-check;
+  --motion-spin-name: customer-spin;
+  /* Compatibility aliases for the customer page modules. */
+  --svc-bg: var(--background);
+  --svc-surface: var(--surface);
+  --svc-text: var(--foreground);
+  --svc-heading: var(--foreground);
+  --svc-muted: var(--muted-foreground);
+  --svc-border: var(--border);
+  --svc-green: var(--primary);
+  --svc-green-soft: var(--muted);
+  color-scheme: dark;
+  accent-color: var(--primary);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-theme="light"] .customer-scope {
+  --background: #F7F9F5;
+  --surface: #FFFFFF;
+  --foreground: #172114;
+  --muted-foreground: #52614D;
+  --border: #16241126;
+  --muted: #E8EEE4;
+  --secondary: #E8EEE4;
+  --input: #7B8973;
+  --ring: #26761A;
+  --destructive: #B1271C;
+  --success: #32632A;
+  --warning: #785200;
+  color-scheme: light;
+}
+.customer-scope h1, .customer-scope h2, .customer-scope h3 {
+  color: var(--foreground);
+  margin: 0;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.customer-scope h1 { font-size: clamp(30px, 4vw, 42px); font-weight: 650; line-height: 1.25; }
+.customer-scope h2 { font-size: 24px; font-weight: 600; line-height: 1.4; }
+.customer-scope h3 { font-size: 17px; font-weight: 600; line-height: 1.5; }
+.customer-scope button, .customer-scope input, .customer-scope textarea, .customer-scope select { font-family: inherit; }
+.customer-scope [data-slot="button"] { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.customer-scope [data-slot="label"] { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 550; line-height: 1.5; }
+.customer-scope [data-slot="input"], .customer-scope textarea, .customer-scope select { color: var(--foreground); font-size: 16px; }
+.customer-scope [data-slot="input"] { background: var(--surface); }
+.customer-scope textarea, .customer-scope select {
+  width: 100%; min-width: 0; min-height: 54px;
+  padding: 14px 16px; border: 1px solid var(--input); border-radius: 24px;
+  background: var(--surface); line-height: 1.5;
+}
+.customer-scope textarea { resize: vertical; border-radius: 20px; }
+.customer-scope textarea::placeholder { color: var(--muted-foreground); }
+.customer-scope :is(button, a, summary) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.customer-scope :is(a, button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.customer-scope :is(input, textarea, select):focus-visible { outline-offset: 2px; }
+.customer-scope :is(h1, h2, h3, a, button, input, textarea, select, summary, [tabindex]) {
+  scroll-margin-top: calc(88px + env(safe-area-inset-top, 0px));
+  scroll-margin-bottom: calc(28px + var(--task-actions-height, 0px));
+}
+.customer-scope a[data-slot="button"] { display: inline-flex; }
+.customer-scope button:disabled, .customer-scope input:disabled { opacity: .55; }
+.customer-scope [data-slot="button"] {
+  transition-property: background-color, color, border-color, opacity;
+  transition-duration: var(--motion-control), var(--motion-control), var(--motion-control), var(--motion-press);
+  transition-timing-function: ease-out;
+}
+.customer-scope :is([data-slot="input"], textarea, select) {
+  transition: border-color var(--motion-field) ease-out;
+}
+@keyframes customer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes customer-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes customer-check {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes customer-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-scope *, .customer-scope *::before, .customer-scope *::after {
+    transition: none !important; animation: none !important; scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,6 @@
+Final native code-reviewer: APPROVE after snapshot type annotation correction.
+Financial policy decisions, first HOLD timestamp and version/event semantics preserved.
+Bulk reads and effects share BEGIN IMMEDIATE; selected operations=[] is safe under write lock.
+Write sequence nests the existing RLock safely. Atomic rollback of partial executemany verified.
+Targeted tests: 16 batch + 3 observer + 4 API. Broader non-PostgreSQL suite: 95 passed.
+Fresh ty and ruff passed. Native LSP diagnostics unavailable; ty used.

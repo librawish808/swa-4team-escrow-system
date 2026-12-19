@@ -1,0 +1,69 @@
+{"PENDING": 824, "VALID": 176}
+{"PENDING": 796, "VALID": 204}
+{"PENDING": 768, "VALID": 232}
+{"PENDING": 744, "VALID": 256}
+{"PENDING": 716, "VALID": 284}
+{"PENDING": 688, "VALID": 312}
+{"PENDING": 660, "VALID": 340}
+{"PENDING": 636, "VALID": 364}
+{"PENDING": 608, "VALID": 392}
+{"PENDING": 580, "VALID": 420}
+{"PENDING": 552, "VALID": 448}
+{"PENDING": 524, "VALID": 476}
+{"PENDING": 500, "VALID": 500}
+{"PENDING": 472, "VALID": 528}
+{"PENDING": 444, "VALID": 556}
+{"PENDING": 416, "VALID": 584}
+{"PENDING": 392, "VALID": 608}
+{"PENDING": 364, "VALID": 636}
+{"PENDING": 336, "VALID": 664}
+{"PENDING": 308, "VALID": 692}
+{"PENDING": 280, "VALID": 720}
+{"PENDING": 256, "VALID": 744}
+{"PENDING": 228, "VALID": 772}
+{"PENDING": 200, "VALID": 800}
+{"PENDING": 172, "VALID": 828}
+{"PENDING": 148, "VALID": 852}
+{"PENDING": 120, "VALID": 880}
+{"PENDING": 92, "VALID": 908}
+{"PENDING": 64, "VALID": 936}
+{"PENDING": 40, "VALID": 960}
+{"PENDING": 12, "VALID": 988}
+{"VALID": 1000}
+backup integrity ok
+{
+  "evidence_checks": {
+    "fixture_1000_unique": true,
+    "client_1000_unique_matching_ids": true,
+    "all_http_202_no_retries": true,
+    "peak_client_inflight_1000": true,
+    "database_ids_match": true,
+    "requests_match_fixture_index": true,
+    "responses_match_committed_receipt_ids_and_times": true,
+    "all_receipts_timely": true,
+    "all_1000_carrier_checks_valid": true,
+    "all_first_holds_preserved": true,
+    "observer_1000_unique_matching_ids": true,
+    "observer_matches_audit": true,
+    "no_payout_or_transfer": true,
+    "invariants_pass": true,
+    "backup_integrity_ok": true,
+    "backup_counts_match": true,
+    "backup_hold_timestamps_match": true,
+    "backup_all_valid": true
+  },
+  "all_evidence_checks_passed": true,
+  "acceptance_1000_passed": true,
+  "common_deadline_200ms_passed": true,
+  "deadline_to_committed_hold_max_ms": 45.227999999999994,
+  "margin_to_200ms": 154.772,
+  "observations_at_final_audit": "2026-12-02T06:19:23.454916+00:00",
+  "backup_counts": {
+    "transactions": 1000,
+    "receipts": 1000,
+    "operations": 0,
+    "mock_bank_transfers": 0
+  },
+  "scope": "One final Mac-to-tml-server HTTP burst; mocked bank/carrier; one API process, four 3-second carrier workers. Not a repeated-load or production guarantee."
+}
+COLLECTION AND 18 CHECKS COMPLETE

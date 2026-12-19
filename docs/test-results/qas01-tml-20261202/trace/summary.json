@@ -1,0 +1,12 @@
+{
+  "requests": 1000,
+  "cpu_seconds": 4.378956,
+  "wall_seconds": 6.379363459069282,
+  "after_body_until_send_return_ms": {
+    "p50": 3.323459,
+    "p95": 99.298459,
+    "p99": 181.798875,
+    "max": 328.839042
+  },
+  "scope": "Separate instrumented diagnostic run, not final primary HTTP latency."
+}

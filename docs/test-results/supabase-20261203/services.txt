@@ -1,0 +1,16 @@
+active
+active
+active
+active
+enabled
+enabled
+enabled
+enabled
+Result=success
+ExecMainStatus=0
+NEXT                            LEFT LAST PASSED UNIT                            ACTIVATES
+Fri 2026-12-04 00:02:01 KST 4h 54min -         - escrow-public-demo-backup.timer escrow-public-demo-backup.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+{"status":"ok","mode":"public-demo","real_payments":false,"customer_database":"postgresql"}

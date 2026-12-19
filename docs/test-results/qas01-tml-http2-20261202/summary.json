@@ -1,0 +1,224 @@
+{
+  "profile": {
+    "client_platform": "macOS-26.7.1-arm64-arm-64bit",
+    "httpx_version": "0.28.1",
+    "transport": "HTTP/1.1 over SSH local port forwarding",
+    "url": "http://127.0.0.1:18081",
+    "released_at": "2026-12-02T05:57:09.654829+00:00",
+    "server_deadline": "2026-12-02T05:58:11.196384+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "max_connections": 1000,
+    "max_keepalive_connections": 1000,
+    "launch_spread_ms": 117.91587504558265,
+    "total_seconds": 9.832454084185883,
+    "throughput_rps": 101.70400913525333,
+    "statuses": {
+      "202": 999,
+      "error": 1
+    },
+    "http_latency_ms": {
+      "p50": 5180.7307079434395,
+      "p95": 9298.591542057693,
+      "p99": 9696.586959064007,
+      "max": 9789.833917049691
+    }
+  },
+  "profile-stock": {
+    "client_platform": "macOS-26.7.1-arm64-arm-64bit",
+    "httpx_version": "0.28.1",
+    "transport": "HTTP/1.1 over SSH local port forwarding",
+    "url": "http://127.0.0.1:18081",
+    "released_at": "2026-12-02T06:01:12.307625+00:00",
+    "server_deadline": "2026-12-02T06:02:13.833935+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "launch_spread_ms": 109.78858289308846,
+    "total_seconds": 6.212608916917816,
+    "throughput_rps": 160.96297278215246,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 5292.381834005937,
+      "p95": 6048.431833041832,
+      "p99": 6130.731874844059,
+      "max": 6176.8764581065625
+    },
+    "server_diagnostic_spans": {
+      "asgi_ms": {
+        "count": 1000,
+        "p50": 2.612492,
+        "p95": 39.922677,
+        "max": 283.629078
+      },
+      "writer_queue_ms": {
+        "count": 1000,
+        "p50": 0.001643,
+        "p95": 0.007204,
+        "max": 2.288777
+      },
+      "service_ms": {
+        "count": 1000,
+        "p50": 0.15776,
+        "p95": 0.51592,
+        "max": 7.240671
+      }
+    }
+  },
+  "profile-retained": {
+    "client_platform": "macOS-26.7.1-arm64-arm-64bit",
+    "httpx_version": "0.28.1",
+    "transport": "HTTP/1.1 over SSH local port forwarding",
+    "url": "http://127.0.0.1:18081",
+    "released_at": "2026-12-02T06:04:01.541360+00:00",
+    "server_deadline": "2026-12-02T06:05:02.889649+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "max_connections": 1000,
+    "max_keepalive_connections": 1000,
+    "pool_implementation": "retained",
+    "launch_spread_ms": 128.33666591905057,
+    "total_seconds": 7.01825258298777,
+    "throughput_rps": 142.485609940001,
+    "statuses": {
+      "202": 997,
+      "error": 3
+    },
+    "http_latency_ms": {
+      "p50": 4734.382916940376,
+      "p95": 6757.929500192404,
+      "p99": 6889.596791937947,
+      "max": 6966.75316686742
+    },
+    "server_diagnostic_spans": {
+      "asgi_ms": {
+        "count": 997,
+        "p50": 10.002256,
+        "p95": 39.101698,
+        "max": 208.600164
+      },
+      "writer_queue_ms": {
+        "count": 997,
+        "p50": 0.002856,
+        "p95": 0.007064,
+        "max": 16.516306
+      },
+      "service_ms": {
+        "count": 997,
+        "p50": 0.236038,
+        "p95": 0.531609,
+        "max": 6.476429
+      }
+    }
+  },
+  "profile-batched": {
+    "client_platform": "macOS-26.7.1-arm64-arm-64bit",
+    "httpx_version": "0.28.1",
+    "transport": "HTTP/1.1 over SSH local port forwarding",
+    "url": "http://127.0.0.1:18081",
+    "released_at": "2026-12-02T06:05:54.071497+00:00",
+    "server_deadline": "2026-12-02T06:06:55.496076+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "max_connections": 1000,
+    "max_keepalive_connections": 1000,
+    "pool_implementation": "retained",
+    "launch_spread_ms": 340.4517078306526,
+    "total_seconds": 3.3779940409585834,
+    "throughput_rps": 296.03367793870564,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 1698.6943751107901,
+      "p95": 3030.7087500113994,
+      "p99": 3191.2413330283016,
+      "max": 3352.4426671210676
+    },
+    "server_diagnostic_spans": {
+      "asgi_ms": {
+        "count": 1000,
+        "p50": 2.952213,
+        "p95": 5.22342,
+        "max": 9.760936
+      },
+      "writer_queue_ms": {
+        "count": 1000,
+        "p50": 0.003576,
+        "p95": 0.005029,
+        "max": 0.732874
+      },
+      "service_ms": {
+        "count": 1000,
+        "p50": 0.212481,
+        "p95": 0.365951,
+        "max": 4.13245
+      }
+    }
+  },
+  "final": {
+    "client_platform": "macOS-26.7.1-arm64-arm-64bit",
+    "httpx_version": "0.28.1",
+    "transport": "HTTP/1.1 over SSH local port forwarding",
+    "url": "http://127.0.0.1:18081",
+    "released_at": "2026-12-02T06:06:37.254299+00:00",
+    "server_deadline": "2026-12-02T06:07:38.688224+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "max_connections": 1000,
+    "max_keepalive_connections": 1000,
+    "pool_implementation": "retained",
+    "launch_spread_ms": 128.928666934371,
+    "total_seconds": 3.1724644999485463,
+    "throughput_rps": 315.21235305114334,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 1300.6286658346653,
+      "p95": 2937.892457935959,
+      "p99": 3058.5208327975124,
+      "max": 3132.16512510553
+    },
+    "host": {
+      "sample_count": 6,
+      "window_start": "2026-12-02T06:06:39.537709+00:00",
+      "window_end": "2026-12-02T06:06:42.168067+00:00",
+      "alignment_uncertainty_ms": 99.1405,
+      "cpu_pct_weighted": {
+        "user": 2.0185229161719307,
+        "nice": 0.0,
+        "system": 0.4749465685110425,
+        "idle": 97.45903585846592,
+        "iowait": 0.023747328425552126,
+        "irq": 0.0,
+        "softirq": 0.023747328425552126,
+        "steal": 0.0
+      },
+      "api_sampled_cpu_seconds": 0.5,
+      "api_peak_rss_mib": 65.40234375,
+      "minimum_available_mib": 49851.82421875,
+      "tcp_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "vmstat_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 0,
+        "oom_kill": 0
+      },
+      "scope": "Shared host. Only sample-contained counters, not exact request CPU or latency decomposition; HZ100."
+    }
+  },
+  "comparison": {
+    "previous_final_p95_ms": 4687.627000035718,
+    "current_final_p95_ms": 2937.892457935959,
+    "reduction_pct": 37.32665892756456,
+    "fresh_stock_p95_ms": 6048.431833041832,
+    "fresh_stock_reduction_pct": 51.42720395910527,
+    "scope": "One run each; profile-stock has ASGI profiling. Final runs use observer only. Same app, host, API1/carrier4/3s/50ms/SQLite/SSH and N/N connection limits; changed client implementation."
+  }
+}

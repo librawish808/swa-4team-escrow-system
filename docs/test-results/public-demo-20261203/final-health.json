@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-03T02:06:41.566134+00:00",
+  "url": "https://ace-marked-tigers-appears.trycloudflare.com",
+  "public_status": 200,
+  "backend_health": {
+    "status": "ok",
+    "mode": "public-demo",
+    "real_payments": false
+  },
+  "services": {
+    "escrow-public-demo-backend.service": "active",
+    "escrow-public-demo-frontend.service": "active",
+    "escrow-public-demo-tunnel.service": "active",
+    "escrow-public-demo-backup.timer": "active"
+  },
+  "independent_python_runtime": "/home/tmluser2/escrow-public-demo-20261203/runtime/python-rootfs",
+  "python": "Python 3.12.16"
+}

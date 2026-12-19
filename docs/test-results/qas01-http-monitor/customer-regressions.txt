@@ -1,0 +1,18 @@
+test_authentication_csrf_and_origin_are_enforced (test_customer_api.CustomerApiTests.test_authentication_csrf_and_origin_are_enforced) ... ok
+test_concurrent_invitation_acceptance_has_one_winner (test_customer_api.CustomerApiTests.test_concurrent_invitation_acceptance_has_one_winner) ... ok
+test_funded_cancellation_refunds_once_and_cannot_pay_out (test_customer_api.CustomerApiTests.test_funded_cancellation_refunds_once_and_cannot_pay_out) ... ok
+test_invitation_limits_preview_and_allows_exactly_one_buyer (test_customer_api.CustomerApiTests.test_invitation_limits_preview_and_allows_exactly_one_buyer) ... ok
+test_logout_revokes_old_session_and_login_rotates_csrf (test_customer_api.CustomerApiTests.test_logout_revokes_old_session_and_login_rotates_csrf) ... ok
+test_restart_keeps_account_transaction_deposit_and_session (test_customer_api.CustomerApiTests.test_restart_keeps_account_transaction_deposit_and_session) ... ok
+test_shipping_prevents_cancellation_and_buyer_cannot_ship (test_customer_api.CustomerApiTests.test_shipping_prevents_cancellation_and_buyer_cannot_ship) ... ok
+test_two_users_complete_and_replay_purchase_without_second_transfer (test_customer_api.CustomerApiTests.test_two_users_complete_and_replay_purchase_without_second_transfer) ... ok
+test_unrelated_user_cannot_see_or_change_transaction (test_customer_api.CustomerApiTests.test_unrelated_user_cannot_see_or_change_transaction) ... ok
+test_validation_and_actor_spoofing_do_not_create_transactions (test_customer_api.CustomerApiTests.test_validation_and_actor_spoofing_do_not_create_transactions) ... ok
+test_distinct_accounts_share_a_generous_proxy_budget (test_customer_auth_limits.CustomerAuthLimitTests.test_distinct_accounts_share_a_generous_proxy_budget) ... ok
+test_customer_headers_preserve_stream_cookie_status_and_body (test_customer_headers.CustomerHeaderTests.test_customer_headers_preserve_stream_cookie_status_and_body) ... ok
+test_other_paths_and_non_http_pass_through_without_wrappers (test_customer_headers.CustomerHeaderTests.test_other_paths_and_non_http_pass_through_without_wrappers) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 1.372s
+
+OK

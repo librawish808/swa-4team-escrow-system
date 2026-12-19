@@ -1,0 +1,131 @@
+test_arrival_after_hold_is_revisited_and_refunded (test_qas01_batch.DeadlineBatchTests.test_arrival_after_hold_is_revisited_and_refunded) ... ERROR
+test_batch_limit_does_not_lose_unprocessed_transactions (test_qas01_batch.DeadlineBatchTests.test_batch_limit_does_not_lose_unprocessed_transactions) ... ERROR
+test_delivered_lookup_after_hold_is_revisited_and_refunded (test_qas01_batch.DeadlineBatchTests.test_delivered_lookup_after_hold_is_revisited_and_refunded) ... ERROR
+test_delivered_receipt_creates_refund_instruction (test_qas01_batch.DeadlineBatchTests.test_delivered_receipt_creates_refund_instruction) ... ERROR
+test_invalid_result_after_hold_is_revisited_and_paid (test_qas01_batch.DeadlineBatchTests.test_invalid_result_after_hold_is_revisited_and_paid) ... ERROR
+test_missing_or_invalid_receipt_creates_one_payout_instruction (test_qas01_batch.DeadlineBatchTests.test_missing_or_invalid_receipt_creates_one_payout_instruction) ... ERROR
+test_pending_valid_unknown_and_manual_review_receipts_keep_funds_held (test_qas01_batch.DeadlineBatchTests.test_pending_valid_unknown_and_manual_review_receipts_keep_funds_held) ... ERROR
+test_policy_failure_rolls_back_all_decisions_in_batch (test_qas01_batch.DeadlineBatchTests.test_policy_failure_rolls_back_all_decisions_in_batch) ... ERROR
+test_repeated_sweep_leaves_existing_hold_version_and_events_unchanged (test_qas01_batch.DeadlineBatchTests.test_repeated_sweep_leaves_existing_hold_version_and_events_unchanged) ... ERROR
+test_sweep_does_not_decide_before_deadline (test_qas01_batch.DeadlineBatchTests.test_sweep_does_not_decide_before_deadline) ... ERROR
+
+======================================================================
+ERROR: test_arrival_after_hold_is_revisited_and_refunded (test_qas01_batch.DeadlineBatchTests.test_arrival_after_hold_is_revisited_and_refunded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 97, in test_arrival_after_hold_is_revisited_and_refunded
+    self.sweep()
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_batch_limit_does_not_lose_unprocessed_transactions (test_qas01_batch.DeadlineBatchTests.test_batch_limit_does_not_lose_unprocessed_transactions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 119, in test_batch_limit_does_not_lose_unprocessed_transactions
+    first = dict(self.sweep(limit=2))
+                 ^^^^^^^^^^^^^^^^^^^
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_delivered_lookup_after_hold_is_revisited_and_refunded (test_qas01_batch.DeadlineBatchTests.test_delivered_lookup_after_hold_is_revisited_and_refunded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 106, in test_delivered_lookup_after_hold_is_revisited_and_refunded
+    self.sweep()
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_delivered_receipt_creates_refund_instruction (test_qas01_batch.DeadlineBatchTests.test_delivered_receipt_creates_refund_instruction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 62, in test_delivered_receipt_creates_refund_instruction
+    self.assertEqual(dict(self.sweep()), {tx: Decision.REFUND})
+                          ^^^^^^^^^^^^
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_invalid_result_after_hold_is_revisited_and_paid (test_qas01_batch.DeadlineBatchTests.test_invalid_result_after_hold_is_revisited_and_paid)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 85, in test_invalid_result_after_hold_is_revisited_and_paid
+    self.sweep()
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_missing_or_invalid_receipt_creates_one_payout_instruction (test_qas01_batch.DeadlineBatchTests.test_missing_or_invalid_receipt_creates_one_payout_instruction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 54, in test_missing_or_invalid_receipt_creates_one_payout_instruction
+    self.assertEqual(dict(self.sweep()), {tx: Decision.PAYOUT for tx in ids})
+                          ^^^^^^^^^^^^
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_pending_valid_unknown_and_manual_review_receipts_keep_funds_held (test_qas01_batch.DeadlineBatchTests.test_pending_valid_unknown_and_manual_review_receipts_keep_funds_held)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 46, in test_pending_valid_unknown_and_manual_review_receipts_keep_funds_held
+    self.assertEqual(dict(self.sweep()), {tx: Decision.HOLD for tx in ids})
+                          ^^^^^^^^^^^^
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_policy_failure_rolls_back_all_decisions_in_batch (test_qas01_batch.DeadlineBatchTests.test_policy_failure_rolls_back_all_decisions_in_batch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 140, in test_policy_failure_rolls_back_all_decisions_in_batch
+    self.sweep(policy=FailingPolicy())
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_repeated_sweep_leaves_existing_hold_version_and_events_unchanged (test_qas01_batch.DeadlineBatchTests.test_repeated_sweep_leaves_existing_hold_version_and_events_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 76, in test_repeated_sweep_leaves_existing_hold_version_and_events_unchanged
+    self.assertEqual(dict(self.sweep()), {tx: Decision.HOLD})
+                          ^^^^^^^^^^^^
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+======================================================================
+ERROR: test_sweep_does_not_decide_before_deadline (test_qas01_batch.DeadlineBatchTests.test_sweep_does_not_decide_before_deadline)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 70, in test_sweep_does_not_decide_before_deadline
+    self.assertEqual(self.sweep(self.before), [])
+                     ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_batch.py", line 39, in sweep
+    return self.repo.evaluate_due_deadlines(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'SqlTransactionRepository' object has no attribute 'evaluate_due_deadlines'
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.059s
+
+FAILED (errors=10)

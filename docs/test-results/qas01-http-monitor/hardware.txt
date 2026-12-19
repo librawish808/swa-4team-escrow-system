@@ -1,0 +1,6 @@
+{"shape": "VM.Standard.E2.1.Micro", "shapeConfig": {"maxVnicAttachments": 1, "memoryInGBs": 1.0, "networkingBandwidthInGbps": 0.48, "ocpus": 1.0}}
+image=sha256:75167485feb88262a3fe2a0c2956e0b94ab629f2c8c971a7643223529a2a3821 nano_cpus=0 quota=0 memory=0
+              total        used        free      shared  buff/cache   available
+Mem:            952         382          76           1         493         404
+Swap:             0           0           0
+2

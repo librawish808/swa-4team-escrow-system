@@ -1,0 +1,829 @@
+{
+  "before": {
+    "released_at": "2026-12-01T03:42:42.592197+00:00",
+    "server_deadline": "2026-12-01T03:43:35.447012+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 12733.126625185832,
+      "p95": 15941.572250099853,
+      "p99": 15980.299583170563,
+      "max": 16000.188583042473
+    },
+    "total_seconds": 16.044261290924624,
+    "profile_records": 1000,
+    "server_spans_ms": {
+      "admission_or_thread_queue": {
+        "p50": 6093.016984,
+        "p95": 9002.618031,
+        "p99": 9310.373439,
+        "max": 9405.223312,
+        "count": 1000
+      },
+      "repository_writer_queue": {
+        "p50": 287.700239,
+        "p95": 596.214045,
+        "p99": 1575.204635,
+        "max": 1694.875363,
+        "count": 1000
+      },
+      "db_service": {
+        "p50": 0.652584,
+        "p95": 77.18674,
+        "p99": 163.946291,
+        "max": 509.599745,
+        "count": 1000
+      },
+      "response_scheduling_and_encoding": {
+        "p50": 97.147901,
+        "p95": 214.417435,
+        "p99": 2172.242576,
+        "max": 2209.543375,
+        "count": 1000
+      },
+      "asgi_total": {
+        "p50": 6506.307704,
+        "p95": 9315.155945,
+        "p99": 9693.538958,
+        "max": 9806.563181,
+        "count": 1000
+      }
+    },
+    "outside_asgi_ms": {
+      "p50": 6168.01840193739,
+      "p95": 8051.099370099852,
+      "p99": 9391.958728071391,
+      "max": 9985.947858042473
+    },
+    "outside_asgi_scope": "Client/transport/ingress/egress/HTTP pool cleanup, not network-only. Per-ID duration subtraction; no cross-host clock subtraction.",
+    "host": {
+      "samples": 29,
+      "window": "Approximate Mac UTC burst window; CPU counters are host-local. Not used for latency subtraction.",
+      "cpu_pct_weighted": {
+        "user": 12.254610350981558,
+        "nice": 0.0,
+        "system": 6.513979773944081,
+        "idle": 29.98215348007139,
+        "iowait": 2.528256989886972,
+        "irq": 0.0,
+        "softirq": 0.7138607971445567,
+        "steal": 48.00713860797144
+      },
+      "peak_steal_pct": 77.215,
+      "min_available_mib": 304.71875,
+      "peak_api_rss_mib": 105.125,
+      "api_cpu_seconds_sampled": 11.62,
+      "sshd_cpu_seconds_sampled": 4.38,
+      "tcp_counter_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "vm_counter_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 18,
+        "oom_kill": 0
+      }
+    },
+    "audit": {
+      "audited_at": "2026-12-01T03:44:02.522198+00:00",
+      "deadline": "2026-12-01T03:43:35.447012+00:00",
+      "transactions": 1000,
+      "receipts": 1000,
+      "timely_receipts": 1000,
+      "receipt_statuses": {
+        "PENDING": 903,
+        "VALID": 97
+      },
+      "hold_decisions": 1000,
+      "observed_hold_completions": 1000,
+      "deadline_to_hold_ms": {
+        "p50": 184.031,
+        "p95": 184.031,
+        "p99": 184.031,
+        "max": 184.031
+      },
+      "holds_within_200ms": 1000,
+      "payout_instructions": 0,
+      "payout_transfers": 0,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 0,
+        "checked_transfers": 0
+      }
+    }
+  },
+  "after": {
+    "released_at": "2026-12-01T03:47:21.388335+00:00",
+    "server_deadline": "2026-12-01T03:48:14.240114+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 10883.898957865313,
+      "p95": 14800.766084110364,
+      "p99": 14879.94754104875,
+      "max": 14933.80954186432
+    },
+    "total_seconds": 14.954561040969566,
+    "profile_records": 1000,
+    "server_spans_ms": {
+      "admission_or_thread_queue": {
+        "p50": 6270.349653,
+        "p95": 9371.54411,
+        "p99": 9656.046223,
+        "max": 9681.233883,
+        "count": 1000
+      },
+      "repository_writer_queue": {
+        "p50": 0.006803,
+        "p95": 0.085632,
+        "p99": 1.525907,
+        "max": 22.76597,
+        "count": 1000
+      },
+      "db_service": {
+        "p50": 0.70797,
+        "p95": 3.978695,
+        "p99": 85.546779,
+        "max": 168.299014,
+        "count": 1000
+      },
+      "response_scheduling_and_encoding": {
+        "p50": 2.010583,
+        "p95": 70.24828,
+        "p99": 78.855711,
+        "max": 1715.287671,
+        "count": 1000
+      },
+      "asgi_total": {
+        "p50": 6273.852279,
+        "p95": 9374.735106,
+        "p99": 9659.690877,
+        "max": 9683.707832,
+        "count": 1000
+      }
+    },
+    "outside_asgi_ms": {
+      "p50": 4252.506432084556,
+      "p95": 6719.115826012691,
+      "p99": 8537.991114038712,
+      "max": 9251.708346864321
+    },
+    "outside_asgi_scope": "Client/transport/ingress/egress/HTTP pool cleanup, not network-only. Per-ID duration subtraction; no cross-host clock subtraction.",
+    "audit": {
+      "audited_at": "2026-12-01T03:50:37.209812+00:00",
+      "deadline": "2026-12-01T03:48:14.240114+00:00",
+      "transactions": 1000,
+      "receipts": 1000,
+      "timely_receipts": 1000,
+      "receipt_statuses": {
+        "PENDING": 744,
+        "VALID": 256
+      },
+      "hold_decisions": 1000,
+      "observed_hold_completions": 1000,
+      "deadline_to_hold_ms": {
+        "p50": 176.204,
+        "p95": 176.204,
+        "p99": 176.204,
+        "max": 176.204
+      },
+      "holds_within_200ms": 1000,
+      "payout_instructions": 0,
+      "payout_transfers": 0,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 0,
+        "checked_transfers": 0
+      }
+    }
+  },
+  "batched": {
+    "released_at": "2026-12-01T03:51:52.473375+00:00",
+    "server_deadline": "2026-12-01T03:52:45.318371+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 10579.647207865492,
+      "p95": 12963.759374804795,
+      "p99": 13044.804875040427,
+      "max": 13052.997540915385
+    },
+    "total_seconds": 13.088073833147064,
+    "profile_records": 1000,
+    "server_spans_ms": {
+      "admission_or_thread_queue": {
+        "p50": 3895.125034,
+        "p95": 6165.562995,
+        "p99": 6191.741027,
+        "max": 6462.902499,
+        "count": 1000
+      },
+      "repository_writer_queue": {
+        "p50": 0.004298,
+        "p95": 0.009628,
+        "p99": 1.22158,
+        "max": 281.648816,
+        "count": 1000
+      },
+      "db_service": {
+        "p50": 0.515955,
+        "p95": 13.618787,
+        "p99": 120.5356,
+        "max": 482.258803,
+        "count": 1000
+      },
+      "response_scheduling_and_encoding": {
+        "p50": 204.056766,
+        "p95": 397.15097,
+        "p99": 625.319076,
+        "max": 2306.871918,
+        "count": 1000
+      },
+      "asgi_total": {
+        "p50": 4382.649215,
+        "p95": 6371.50628,
+        "p99": 6472.87503,
+        "max": 6473.356189,
+        "count": 1000
+      }
+    },
+    "outside_asgi_ms": {
+      "p50": 6065.730607121946,
+      "p95": 7439.683979831096,
+      "p99": 8882.561589959678,
+      "max": 9289.931996897092
+    },
+    "outside_asgi_scope": "Client/transport/ingress/egress/HTTP pool cleanup, not network-only. Per-ID duration subtraction; no cross-host clock subtraction.",
+    "host": {
+      "samples": 25,
+      "window": "Approximate Mac UTC burst window; CPU counters are host-local. Not used for latency subtraction.",
+      "cpu_pct_weighted": {
+        "user": 10.98981077147016,
+        "nice": 0.0,
+        "system": 4.657933042212519,
+        "idle": 46.17903930131004,
+        "iowait": 3.529839883551674,
+        "irq": 0.0,
+        "softirq": 0.8005822416302766,
+        "steal": 33.84279475982533
+      },
+      "peak_steal_pct": 72.951,
+      "min_available_mib": 343.76953125,
+      "peak_api_rss_mib": 108.77734375,
+      "api_cpu_seconds_sampled": 7.75,
+      "sshd_cpu_seconds_sampled": 2.16,
+      "tcp_counter_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "vm_counter_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 3,
+        "oom_kill": 0
+      }
+    },
+    "audit": {
+      "audited_at": "2026-12-01T03:53:36.713284+00:00",
+      "deadline": "2026-12-01T03:52:45.318371+00:00",
+      "transactions": 1000,
+      "receipts": 1000,
+      "timely_receipts": 1000,
+      "receipt_statuses": {
+        "PENDING": 864,
+        "VALID": 136
+      },
+      "hold_decisions": 1000,
+      "observed_hold_completions": 1000,
+      "deadline_to_hold_ms": {
+        "p50": 209.65,
+        "p95": 209.65,
+        "p99": 209.65,
+        "max": 209.65
+      },
+      "holds_within_200ms": 0,
+      "payout_instructions": 0,
+      "payout_transfers": 0,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 0,
+        "checked_transfers": 0
+      }
+    }
+  },
+  "asgi": {
+    "released_at": "2026-12-01T03:54:32.769668+00:00",
+    "server_deadline": "2026-12-01T03:55:25.629587+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 9188.290625112131,
+      "p95": 11056.788334157318,
+      "p99": 11098.406750010327,
+      "max": 11106.076499912888
+    },
+    "total_seconds": 11.143024457851425,
+    "profile_records": 1000,
+    "server_spans_ms": {
+      "admission_or_thread_queue": {
+        "p50": 2389.863492,
+        "p95": 3785.877871,
+        "p99": 3860.484444,
+        "max": 3918.133301,
+        "count": 1000
+      },
+      "repository_writer_queue": {
+        "p50": 0.004228,
+        "p95": 0.008938,
+        "p99": 0.556212,
+        "max": 5.599591,
+        "count": 1000
+      },
+      "db_service": {
+        "p50": 0.514764,
+        "p95": 8.250424,
+        "p99": 90.809583,
+        "max": 214.1465,
+        "count": 1000
+      },
+      "response_scheduling_and_encoding": {
+        "p50": 198.438004,
+        "p95": 316.996112,
+        "p99": 880.183151,
+        "max": 1611.093895,
+        "count": 1000
+      },
+      "asgi_total": {
+        "p50": 2678.097941,
+        "p95": 3910.06204,
+        "p99": 3975.855384,
+        "max": 4080.958344,
+        "count": 1000
+      }
+    },
+    "outside_asgi_ms": {
+      "p50": 6358.980531957,
+      "p95": 8013.517734019993,
+      "p99": 8579.095348025932,
+      "max": 9064.885979105613
+    },
+    "outside_asgi_scope": "Client/transport/ingress/egress/HTTP pool cleanup, not network-only. Per-ID duration subtraction; no cross-host clock subtraction.",
+    "host": {
+      "samples": 20,
+      "window": "Approximate Mac UTC burst window; CPU counters are host-local. Not used for latency subtraction.",
+      "cpu_pct_weighted": {
+        "user": 9.723502304147466,
+        "nice": 0.0,
+        "system": 5.622119815668203,
+        "idle": 47.834101382488484,
+        "iowait": 2.9493087557603688,
+        "irq": 0.0,
+        "softirq": 1.1520737327188941,
+        "steal": 32.71889400921659
+      },
+      "peak_steal_pct": 71.845,
+      "min_available_mib": 351.27734375,
+      "peak_api_rss_mib": 92.328125,
+      "api_cpu_seconds_sampled": 5.43,
+      "sshd_cpu_seconds_sampled": 2.35,
+      "tcp_counter_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "vm_counter_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 0,
+        "oom_kill": 0
+      }
+    },
+    "audit": {
+      "audited_at": "2026-12-01T03:57:43.714934+00:00",
+      "deadline": "2026-12-01T03:55:25.629587+00:00",
+      "transactions": 1000,
+      "receipts": 1000,
+      "timely_receipts": 1000,
+      "receipt_statuses": {
+        "PENDING": 748,
+        "VALID": 252
+      },
+      "hold_decisions": 1000,
+      "observed_hold_completions": 1000,
+      "deadline_to_hold_ms": {
+        "p50": 195.046,
+        "p95": 195.046,
+        "p99": 195.046,
+        "max": 195.046
+      },
+      "holds_within_200ms": 1000,
+      "payout_instructions": 0,
+      "payout_transfers": 0,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 0,
+        "checked_transfers": 0
+      }
+    }
+  },
+  "trace": {
+    "released_at": "2026-12-01T03:58:13.977770+00:00",
+    "server_deadline": "2026-12-01T03:59:06.837561+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 9631.277750013396,
+      "p95": 11429.740707855672,
+      "p99": 11454.927874961868,
+      "max": 11475.237374892458
+    },
+    "total_seconds": 11.512669583084062,
+    "profile_records": 1000,
+    "server_spans_ms": {
+      "admission_or_thread_queue": {
+        "p50": 2398.044736,
+        "p95": 3407.580738,
+        "p99": 3558.119779,
+        "max": 3566.9997,
+        "count": 1000
+      },
+      "repository_writer_queue": {
+        "p50": 0.004028,
+        "p95": 0.008055,
+        "p99": 0.606626,
+        "max": 498.608399,
+        "count": 1000
+      },
+      "db_service": {
+        "p50": 0.478044,
+        "p95": 7.132348,
+        "p99": 146.80004,
+        "max": 387.28646,
+        "count": 1000
+      },
+      "response_scheduling_and_encoding": {
+        "p50": 176.851695,
+        "p95": 403.224386,
+        "p99": 1638.800334,
+        "max": 2433.207684,
+        "count": 1000
+      },
+      "asgi_total": {
+        "p50": 2695.164143,
+        "p95": 3594.005973,
+        "p99": 3664.950393,
+        "max": 3666.005989,
+        "count": 1000
+      }
+    },
+    "outside_asgi_ms": {
+      "p50": 7008.344683050758,
+      "p95": 8423.890949872684,
+      "p99": 9085.778507836396,
+      "max": 9363.72213504901
+    },
+    "outside_asgi_scope": "Client/transport/ingress/egress/HTTP pool cleanup, not network-only. Per-ID duration subtraction; no cross-host clock subtraction.",
+    "host": {
+      "samples": 21,
+      "window": "Approximate Mac UTC burst window; CPU counters are host-local. Not used for latency subtraction.",
+      "cpu_pct_weighted": {
+        "user": 9.115044247787612,
+        "nice": 0.0,
+        "system": 4.867256637168142,
+        "idle": 51.3716814159292,
+        "iowait": 3.8053097345132745,
+        "irq": 0.0,
+        "softirq": 0.7522123893805309,
+        "steal": 30.08849557522124
+      },
+      "peak_steal_pct": 66.964,
+      "min_available_mib": 359.32421875,
+      "peak_api_rss_mib": 92.0390625,
+      "api_cpu_seconds_sampled": 5.42,
+      "sshd_cpu_seconds_sampled": 1.73,
+      "tcp_counter_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "vm_counter_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 2,
+        "oom_kill": 0
+      }
+    },
+    "audit": {
+      "audited_at": "2026-12-01T04:01:43.637045+00:00",
+      "deadline": "2026-12-01T03:59:06.837561+00:00",
+      "transactions": 1000,
+      "receipts": 1000,
+      "timely_receipts": 1000,
+      "receipt_statuses": {
+        "PENDING": 724,
+        "VALID": 276
+      },
+      "hold_decisions": 1000,
+      "observed_hold_completions": 1000,
+      "deadline_to_hold_ms": {
+        "p50": 175.43200000000002,
+        "p95": 175.43200000000002,
+        "p99": 175.43200000000002,
+        "max": 175.43200000000002
+      },
+      "holds_within_200ms": 1000,
+      "payout_instructions": 0,
+      "payout_transfers": 0,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 0,
+        "checked_transfers": 0
+      }
+    }
+  },
+  "no-keepalive": {
+    "released_at": "2026-12-01T04:02:31.498911+00:00",
+    "server_deadline": "2026-12-01T04:03:24.341467+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 5589.5161249209195,
+      "p95": 7936.4869999699295,
+      "p99": 8076.131083071232,
+      "max": 8086.717416997999
+    },
+    "total_seconds": 8.209012458100915,
+    "profile_records": 1000,
+    "server_spans_ms": {
+      "admission_or_thread_queue": {
+        "p50": 3319.391147,
+        "p95": 4785.016256,
+        "p99": 4883.806617,
+        "max": 4888.256281,
+        "count": 1000
+      },
+      "repository_writer_queue": {
+        "p50": 0.004378,
+        "p95": 0.013455,
+        "p99": 1.610495,
+        "max": 196.716548,
+        "count": 1000
+      },
+      "db_service": {
+        "p50": 0.529051,
+        "p95": 17.259652,
+        "p99": 105.603425,
+        "max": 308.645917,
+        "count": 1000
+      },
+      "response_scheduling_and_encoding": {
+        "p50": 212.457467,
+        "p95": 475.544448,
+        "p99": 1299.50903,
+        "max": 1511.579645,
+        "count": 1000
+      },
+      "asgi_total": {
+        "p50": 3446.39257,
+        "p95": 4988.98091,
+        "p99": 5084.164028,
+        "max": 5097.11472,
+        "count": 1000
+      }
+    },
+    "outside_asgi_ms": {
+      "p50": 2155.553671984722,
+      "p95": 2949.8953428886434,
+      "p99": 3013.5511690036255,
+      "max": 3084.8856131991197
+    },
+    "outside_asgi_scope": "Client/transport/ingress/egress/HTTP pool cleanup, not network-only. Per-ID duration subtraction; no cross-host clock subtraction.",
+    "host": {
+      "samples": 14,
+      "window": "Approximate Mac UTC burst window; CPU counters are host-local. Not used for latency subtraction.",
+      "cpu_pct_weighted": {
+        "user": 12.398753894080997,
+        "nice": 0.0,
+        "system": 7.102803738317758,
+        "idle": 20.498442367601246,
+        "iowait": 4.299065420560748,
+        "irq": 0.0,
+        "softirq": 1.4953271028037385,
+        "steal": 54.20560747663551
+      },
+      "peak_steal_pct": 68.644,
+      "min_available_mib": 344.9375,
+      "peak_api_rss_mib": 91.16796875,
+      "api_cpu_seconds_sampled": 6.03,
+      "sshd_cpu_seconds_sampled": 2.35,
+      "tcp_counter_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "vm_counter_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 3,
+        "oom_kill": 0
+      }
+    },
+    "audit": {
+      "audited_at": "2026-12-01T04:03:40.630862+00:00",
+      "deadline": "2026-12-01T04:03:24.341467+00:00",
+      "transactions": 1000,
+      "receipts": 1000,
+      "timely_receipts": 1000,
+      "receipt_statuses": {
+        "PENDING": 916,
+        "VALID": 84
+      },
+      "hold_decisions": 1000,
+      "observed_hold_completions": 1000,
+      "deadline_to_hold_ms": {
+        "p50": 183.857,
+        "p95": 183.857,
+        "p99": 183.857,
+        "max": 183.857
+      },
+      "holds_within_200ms": 1000,
+      "payout_instructions": 0,
+      "payout_transfers": 0,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 0,
+        "checked_transfers": 0
+      }
+    }
+  },
+  "final": {
+    "released_at": "2026-12-01T04:04:44.356281+00:00",
+    "server_deadline": "2026-12-01T04:05:37.206369+00:00",
+    "requests": 1000,
+    "peak_client_inflight": 1000,
+    "statuses": {
+      "202": 1000
+    },
+    "http_latency_ms": {
+      "p50": 8982.73858311586,
+      "p95": 10977.068375097588,
+      "p99": 11005.327749997377,
+      "max": 11022.844333201647
+    },
+    "total_seconds": 11.059738458832726,
+    "host": {
+      "samples": 20,
+      "window": "Approximate Mac UTC burst window; CPU counters are host-local. Not used for latency subtraction.",
+      "cpu_pct_weighted": {
+        "user": 10.10928961748634,
+        "nice": 0.0,
+        "system": 4.644808743169399,
+        "idle": 49.86338797814208,
+        "iowait": 3.1876138433515484,
+        "irq": 0.0,
+        "softirq": 0.8652094717668488,
+        "steal": 31.329690346083787
+      },
+      "peak_steal_pct": 68.932,
+      "min_available_mib": 357.5234375,
+      "peak_api_rss_mib": 90.0,
+      "api_cpu_seconds_sampled": 5.38,
+      "sshd_cpu_seconds_sampled": 1.96,
+      "tcp_counter_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "vm_counter_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 0,
+        "oom_kill": 0
+      }
+    },
+    "audit": {
+      "audited_at": "2026-12-01T04:05:41.717017+00:00",
+      "deadline": "2026-12-01T04:05:37.206369+00:00",
+      "transactions": 1000,
+      "receipts": 1000,
+      "timely_receipts": 1000,
+      "receipt_statuses": {
+        "PENDING": 928,
+        "VALID": 72
+      },
+      "hold_decisions": 1000,
+      "observed_hold_completions": 1000,
+      "deadline_to_hold_ms": {
+        "p50": 211.46400000000003,
+        "p95": 211.46400000000003,
+        "p99": 211.46400000000003,
+        "max": 211.46400000000003
+      },
+      "holds_within_200ms": 0,
+      "payout_instructions": 0,
+      "payout_transfers": 0,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 0,
+        "checked_transfers": 0
+      }
+    }
+  },
+  "client_trace_detail": {
+    "client_cpu_seconds": 7.518491999999999,
+    "wall_seconds": 11.581211833981797,
+    "spans_ms": {
+      "pool_until_connect": {
+        "p50": 232.649083,
+        "p95": 451.63225,
+        "p99": 470.379542,
+        "max": 474.227,
+        "count": 990
+      },
+      "local_tcp_connect": {
+        "p50": 3.197458,
+        "p95": 4.643792,
+        "p99": 11.353875,
+        "max": 16.133125,
+        "count": 990
+      },
+      "send_until_body_sent": {
+        "p50": 237.957792,
+        "p95": 456.881334,
+        "p99": 475.462792,
+        "max": 475.577208,
+        "count": 1000
+      },
+      "receive_headers_wait": {
+        "p50": 5220.920208,
+        "p95": 9462.747583,
+        "p99": 9533.608333,
+        "max": 9535.927917,
+        "count": 1000
+      },
+      "receive_body": {
+        "p50": 0.007583,
+        "p95": 0.01475,
+        "p99": 0.042334,
+        "max": 4243.8485,
+        "count": 1000
+      },
+      "after_body_until_client_return": {
+        "p50": 899.570709,
+        "p95": 4057.103333,
+        "p99": 6063.436708,
+        "max": 6074.714042,
+        "count": 1000
+      }
+    }
+  }
+}

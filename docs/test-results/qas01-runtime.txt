@@ -1,0 +1,25 @@
+Python 3.12.16
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+dnspython==2.9.2
+email-validator==2.4.0
+fastapi==0.165.0
+h11==0.16.0
+idna==3.20
+opentelemetry-api==1.45.2
+psycopg==3.3.9
+psycopg-binary==3.3.9
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-dotenv==1.2.4
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.54.0
+image=sha256:75167485feb88262a3fe2a0c2956e0b94ab629f2c8c971a7643223529a2a3821 ports={"8000/tcp":[{"HostIp":"127.0.0.1","HostPort":"18081"}]} restart=unless-stopped ulimits=[{"Name":"nofile","Hard":8192,"Soft":8192}]
+              total        used        free      shared  buff/cache   available
+Mem:          952Mi       472Mi        84Mi       1.0Mi       395Mi       314Mi
+Swap:            0B          0B          0B
+2

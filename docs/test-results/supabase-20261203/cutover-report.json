@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-03T10:01:42.806509+00:00",
+  "pre_migration_backup": "/home/tmluser2/escrow-public-demo-20261203/backups/20261203T100141011633Z",
+  "rollback_configuration": "/home/tmluser2/escrow-public-demo-20261203/rollback/20261203T100140Z",
+  "api_pause_seconds": 1.975,
+  "health": {
+    "status": "ok",
+    "mode": "public-demo",
+    "real_payments": false,
+    "customer_database": "postgresql"
+  },
+  "customer_engine": "postgresql",
+  "source_sqlite_preserved": true
+}

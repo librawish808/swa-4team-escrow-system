@@ -1,0 +1,23 @@
+test_bank_effect_before_result_save_is_replayed_with_same_key (test_reliability.ReliabilityTests.test_bank_effect_before_result_save_is_replayed_with_same_key) ... ok
+test_carrier_unavailable_retries_then_escalates_without_releasing_funds (test_reliability.ReliabilityTests.test_carrier_unavailable_retries_then_escalates_without_releasing_funds) ... ok
+test_cutoff_minus_one_ms_is_accepted_exact_and_plus_one_ms_are_rejected (test_reliability.ReliabilityTests.test_cutoff_minus_one_ms_is_accepted_exact_and_plus_one_ms_are_rejected) ... ok
+test_effective_valid_return_overrides_another_receipts_manual_review (test_reliability.ReliabilityTests.test_effective_valid_return_overrides_another_receipts_manual_review) ... ok
+test_expired_worker_lease_cannot_overwrite_new_owner_result (test_reliability.ReliabilityTests.test_expired_worker_lease_cannot_overwrite_new_owner_result) ... ok
+test_invalid_and_wrong_recipient_release_only_after_deadline (test_reliability.ReliabilityTests.test_invalid_and_wrong_recipient_release_only_after_deadline) ... ok
+test_invalid_waybill_does_not_ignore_another_pending_or_valid_receipt (test_reliability.ReliabilityTests.test_invalid_waybill_does_not_ignore_another_pending_or_valid_receipt) ... ok
+test_live_runner_decides_hold_within_200ms_while_carrier_is_waiting (test_reliability.ReliabilityTests.test_live_runner_decides_hold_within_200ms_while_carrier_is_waiting) ... ok
+test_missing_waybill_pays_only_at_deadline_and_once (test_reliability.ReliabilityTests.test_missing_waybill_pays_only_at_deadline_and_once) ... ok
+test_one_hundred_cases_with_real_three_second_carrier_delay (test_reliability.ReliabilityTests.test_one_hundred_cases_with_real_three_second_carrier_delay) ... ok
+test_parallel_expiry_workers_create_only_one_principal_instruction (test_reliability.ReliabilityTests.test_parallel_expiry_workers_create_only_one_principal_instruction) ... ok
+test_persisted_receipt_survives_new_repository_and_runner (test_reliability.ReliabilityTests.test_persisted_receipt_survives_new_repository_and_runner) ... ok
+test_receipt_and_read_require_transaction_participant (test_reliability.ReliabilityTests.test_receipt_and_read_require_transaction_participant) ... ok
+test_refund_requires_arrival_and_repeated_arrival_is_idempotent (test_reliability.ReliabilityTests.test_refund_requires_arrival_and_repeated_arrival_is_idempotent) ... ok
+test_request_replay_keeps_original_timestamp_and_version_after_cutoff (test_reliability.ReliabilityTests.test_request_replay_keeps_original_timestamp_and_version_after_cutoff) ... ok
+test_stale_deadline_read_must_recheck_receipt_without_waiting_for_carrier (test_reliability.ReliabilityTests.test_stale_deadline_read_must_recheck_receipt_without_waiting_for_carrier) ... ok
+test_waiting_for_db_is_not_an_acknowledged_receipt_before_cutoff (test_reliability.ReliabilityTests.test_waiting_for_db_is_not_an_acknowledged_receipt_before_cutoff) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 6.593s
+
+OK
+QAS-01 benchmark: {'runs': 100, 'payout_instructions': 0, 'payout_transfers': 0, 'hold_decisions': 100, 'max_decision_ms': 9.65, 'p50_ms': 0.095, 'p95_ms': 0.113, 'p99_ms': 0.136, 'max_case_ms': 0.201, 'invariants_passed': True, 'invariant_violations': [], 'carrier_delay_seconds': 3.0, 'clock_mode': 'controlled', 'measurement': 'common deadline to each hold decision, wall time', 'passed': True}

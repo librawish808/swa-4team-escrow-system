@@ -1,0 +1,77 @@
+Counter({200: 1000})
+         96690702 function calls (96653107 primitive calls) in 9.920 seconds
+
+   Ordered by: internal time
+   List reduced from 1171 to 35 due to restriction <35>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+ 42402938    2.809    0.000    3.988    0.000 connection.py:192(is_idle)
+     2000    2.282    0.001    7.827    0.004 connection_pool.py:270(_assign_requests_to_connections)
+ 41403938    1.179    0.000    1.179    0.000 http11.py:288(is_idle)
+     6103    1.106    0.000    1.106    0.000 {method 'control' of 'select.kqueue' objects}
+    56806    0.685    0.000    0.685    0.000 {method 'poll' of 'select.poll' objects}
+    57806    0.090    0.000    0.286    0.000 _sockets.py:143(extra_attributes)
+     6004    0.077    0.000    0.077    0.000 {built-in method posix.getcwd}
+  1055806    0.067    0.000    1.267    0.000 connection.py:187(has_expired)
+   556306    0.066    0.000    1.200    0.000 http11.py:274(has_expired)
+  1055806    0.062    0.000    0.083    0.000 connection.py:197(is_closed)
+    58806    0.055    0.000    0.055    0.000 {method 'getpeername' of '_socket.socket' objects}
+    24040    0.044    0.000    0.147    0.000 <frozen importlib._bootstrap_external>:1597(find_spec)
+    56806    0.041    0.000    0.751    0.000 _utils.py:8(is_socket_readable)
+   501500    0.040    0.000    0.053    0.000 _models.py:167(__eq__)
+   500500    0.040    0.000    0.093    0.000 connection.py:167(can_handle_request)
+    24118    0.036    0.000    0.036    0.000 {built-in method posix.stat}
+   120232    0.031    0.000    0.053    0.000 <frozen importlib._bootstrap_external>:126(_path_join)
+829659/809659    0.031    0.000    0.043    0.000 {built-in method builtins.isinstance}
+    57806    0.031    0.000    1.112    0.000 anyio.py:82(get_extra_info)
+   565415    0.028    0.000    0.028    0.000 {built-in method time.monotonic}
+  1000000    0.027    0.000    0.027    0.000 connection_pool.py:39(is_queued)
+    14000    0.027    0.000    0.055    0.000 _asyncio.py:428(__enter__)
+   172418    0.022    0.000    0.054    0.000 _asyncio.py:1415(_raw_socket)
+    57806    0.022    0.000    0.330    0.000 _typedattr.py:67(extra)
+   556306    0.021    0.000    0.021    0.000 http11.py:291(is_closed)
+   172418    0.020    0.000    0.032    0.000 transports.py:19(get_extra_info)
+    26867    0.020    0.000    0.022    0.000 events.py:36(__init__)
+   246172    0.018    0.000    0.018    0.000 {method 'get' of 'dict' objects}
+    60806    0.014    0.000    0.047    0.000 socket.py:517(family)
+    62806    0.014    0.000    0.034    0.000 socket.py:100(_intenum_converter)
+   499500    0.013    0.000    0.013    0.000 connection.py:175(is_available)
+   241520    0.012    0.000    0.012    0.000 {method 'rstrip' of 'str' objects}
+    62833    0.012    0.000    0.019    0.000 enum.py:720(__call__)
+     6030    0.012    0.000    0.242    0.000 <frozen importlib._bootstrap_external>:1495(_get_spec)
+    57806    0.012    0.000    0.018    0.000 _sockets.py:846(convert_ipv6_sockaddr)
+
+
+         96690702 function calls (96653107 primitive calls) in 9.920 seconds
+
+   Ordered by: cumulative time
+   List reduced from 1171 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      103    0.008    0.000    9.921    0.096 base_events.py:1922(_run_once)
+    22867    0.005    0.000    8.806    0.000 events.py:86(_run)
+    22867    0.011    0.000    8.800    0.000 {method 'run' of '_contextvars.Context' objects}
+     6933    0.001    0.000    8.599    0.001 <stdin>:6(one)
+     6933    0.001    0.000    8.597    0.001 _client.py:1751(get)
+     6933    0.002    0.000    8.596    0.001 _client.py:1485(request)
+     6933    0.002    0.000    8.540    0.001 _client.py:1594(send)
+     2000    2.282    0.001    7.827    0.004 connection_pool.py:270(_assign_requests_to_connections)
+     2933    0.002    0.000    7.680    0.003 _models.py:974(aread)
+     3933    0.005    0.000    7.676    0.002 _models.py:982(aiter_bytes)
+     3933    0.003    0.000    7.664    0.002 _models.py:1037(aiter_raw)
+     2933    0.002    0.000    7.623    0.003 _models.py:1065(aclose)
+     2933    0.002    0.000    7.619    0.003 _client.py:179(aclose)
+     2933    0.001    0.000    7.618    0.003 default.py:274(aclose)
+     2933    0.004    0.000    7.616    0.003 connection_pool.py:409(aclose)
+ 42402938    2.809    0.000    3.988    0.000 connection.py:192(is_idle)
+  1055806    0.067    0.000    1.267    0.000 connection.py:187(has_expired)
+   556306    0.066    0.000    1.200    0.000 http11.py:274(has_expired)
+ 41403938    1.179    0.000    1.179    0.000 http11.py:288(is_idle)
+    57806    0.031    0.000    1.112    0.000 anyio.py:82(get_extra_info)
+     6103    1.106    0.000    1.106    0.000 {method 'control' of 'select.kqueue' objects}
+      103    0.001    0.000    1.101    0.011 selectors.py:558(select)
+     5000    0.002    0.000    0.856    0.000 _client.py:1645(_send_handling_auth)
+     5000    0.001    0.000    0.851    0.000 _client.py:1679(_send_handling_redirects)
+     5000    0.004    0.000    0.849    0.000 _client.py:1717(_send_single_request)
+
+

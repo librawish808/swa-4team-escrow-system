@@ -1,0 +1,179 @@
+{
+  "trial1-disconnect": {
+    "released_at": "2026-12-02T04:48:26.363453+00:00",
+    "server_deadline": "2026-12-02T04:49:15.816109+00:00",
+    "requests": 1000,
+    "statuses": {
+      "202": 999,
+      "error": 1
+    },
+    "peak_client_inflight": 1000,
+    "launch_spread_ms": 113.68566704913974,
+    "total_seconds": 6.191854916978627,
+    "throughput_rps": 161.50249213009002,
+    "http_latency_ms": {
+      "p50": 5376.939208945259,
+      "p95": 6043.409000150859,
+      "p99": 6107.159375213087,
+      "max": 6151.203416055068
+    },
+    "host": {
+      "sample_count": 12,
+      "first_sample_at": "2026-12-02T04:48:28.793464+00:00",
+      "last_sample_at": "2026-12-02T04:48:34.598168+00:00",
+      "server_minus_mac_ms": 2059.248128,
+      "alignment_half_rtt_ms": 104.358,
+      "cpu_pct_weighted": {
+        "user": 0.45265937382119953,
+        "nice": 0.0,
+        "system": 0.2047744786333998,
+        "idle": 99.3317885434068,
+        "iowait": 0.005388802069299994,
+        "irq": 0.0,
+        "softirq": 0.005388802069299994,
+        "steal": 0.0
+      },
+      "peak_steal_pct": 0.0,
+      "api_cpu_seconds_sampled": 0.51,
+      "api_peak_rss_mib": 75.4453125,
+      "api_peak_threads": 34,
+      "minimum_available_mib": 49901.58984375,
+      "minimum_swap_free_mib": 220.8203125,
+      "vm_counter_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 0,
+        "oom_kill": 0
+      },
+      "tcp_counter_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "scope": "Shared-host counters; approximate burst-aligned window, not an exact latency decomposition. HZ=100 verified."
+    },
+    "audit_after_deadline": {
+      "audited_at": "2026-12-02T04:49:21.044635+00:00",
+      "deadline": "2026-12-02T04:49:15.816109+00:00",
+      "transactions": 1000,
+      "receipts": 999,
+      "timely_receipts": 999,
+      "receipt_statuses": {
+        "PENDING": 931,
+        "VALID": 68
+      },
+      "hold_decisions": 999,
+      "observed_hold_completions": 999,
+      "deadline_to_hold_ms": {
+        "p50": 27.364,
+        "p95": 27.364,
+        "p99": 27.364,
+        "max": 27.364
+      },
+      "holds_within_200ms": 999,
+      "payout_instructions": 1,
+      "payout_transfers": 1,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 1,
+        "checked_transfers": 1
+      }
+    }
+  },
+  "final": {
+    "released_at": "2026-12-02T04:53:20.749132+00:00",
+    "server_deadline": "2026-12-02T04:54:22.266986+00:00",
+    "requests": 1000,
+    "statuses": {
+      "202": 1000
+    },
+    "peak_client_inflight": 1000,
+    "launch_spread_ms": 121.28237495198846,
+    "total_seconds": 4.943500709021464,
+    "throughput_rps": 202.28580086477706,
+    "http_latency_ms": {
+      "p50": 2293.4050420299172,
+      "p95": 4687.627000035718,
+      "p99": 4821.536292089149,
+      "max": 4917.170124826953
+    },
+    "host": {
+      "sample_count": 9,
+      "first_sample_at": "2026-12-02T04:53:23.090565+00:00",
+      "last_sample_at": "2026-12-02T04:53:27.294993+00:00",
+      "server_minus_mac_ms": 2059.248128,
+      "alignment_half_rtt_ms": 104.358,
+      "cpu_pct_weighted": {
+        "user": 0.594486141041837,
+        "nice": 0.0,
+        "system": 0.20807014936464294,
+        "idle": 99.17515047930445,
+        "iowait": 0.007431076763022962,
+        "irq": 0.0,
+        "softirq": 0.014862153526045923,
+        "steal": 0.0
+      },
+      "peak_steal_pct": 0.0,
+      "api_cpu_seconds_sampled": 0.67,
+      "api_peak_rss_mib": 65.56640625,
+      "api_peak_threads": 19,
+      "minimum_available_mib": 49898.6875,
+      "minimum_swap_free_mib": 220.8203125,
+      "vm_counter_delta": {
+        "pswpin": 0,
+        "pswpout": 0,
+        "pgmajfault": 0,
+        "oom_kill": 0
+      },
+      "tcp_counter_delta": {
+        "ListenOverflows": 0,
+        "ListenDrops": 0,
+        "TCPReqQFullDrop": 0
+      },
+      "scope": "Shared-host counters; approximate burst-aligned window, not an exact latency decomposition. HZ=100 verified."
+    },
+    "audit_after_deadline": {
+      "audited_at": "2026-12-02T04:54:25.479278+00:00",
+      "deadline": "2026-12-02T04:54:22.266986+00:00",
+      "transactions": 1000,
+      "receipts": 1000,
+      "timely_receipts": 1000,
+      "receipt_statuses": {
+        "PENDING": 920,
+        "VALID": 80
+      },
+      "hold_decisions": 1000,
+      "observed_hold_completions": 1000,
+      "deadline_to_hold_ms": {
+        "p50": 21.863,
+        "p95": 21.863,
+        "p99": 21.863,
+        "max": 21.863
+      },
+      "holds_within_200ms": 1000,
+      "payout_instructions": 0,
+      "payout_transfers": 0,
+      "payout_instructions_for_timely_receipts": 0,
+      "payout_transfers_for_timely_receipts": 0,
+      "invariants": {
+        "passed": true,
+        "violations": [],
+        "checked_transactions": 1000,
+        "checked_operations": 0,
+        "checked_transfers": 0
+      }
+    }
+  },
+  "comparison": {
+    "oracle_http_p95_ms": 10977.068375097588,
+    "tml_http_p95_ms": 4687.627000035718,
+    "http_p95_reduction_pct": 57.29618473844986,
+    "oracle_deadline_to_hold_max_ms": 211.464,
+    "tml_deadline_to_hold_max_ms": 21.863,
+    "scope": "One final run each, with same app/client and core worker/DB settings. Host, kernel, network and containerization differ; not hardware-only causal attribution."
+  }
+}

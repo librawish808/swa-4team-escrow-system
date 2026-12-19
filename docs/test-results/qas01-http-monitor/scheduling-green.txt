@@ -1,0 +1,8 @@
+test_burst_waits_without_occupying_multiple_writer_threads_or_health (test_qas01_http_scheduling.WaybillSchedulingTests.test_burst_waits_without_occupying_multiple_writer_threads_or_health) ... ok
+test_failed_writer_does_not_block_next_request (test_qas01_http_scheduling.WaybillSchedulingTests.test_failed_writer_does_not_block_next_request) ... ok
+test_response_keeps_json_types_and_all_service_fields (test_qas01_http_scheduling.WaybillSchedulingTests.test_response_keeps_json_types_and_all_service_fields) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.119s
+
+OK

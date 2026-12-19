@@ -1,0 +1,18 @@
+[Unit]
+Description=Escrow public demo web
+After=escrow-public-demo-backend.service
+
+[Service]
+UMask=0077
+LimitNOFILE=8192
+Restart=on-failure
+RestartSec=5
+WorkingDirectory=/home/tmluser2/escrow-public-demo-20261203/source/frontend
+Environment=NODE_ENV=production
+Environment=PUBLIC_DEMO=true
+Environment=NEXT_TELEMETRY_DISABLED=1
+Environment=BACKEND_URL=http://127.0.0.1:18101
+ExecStart=/home/tmluser2/escrow-public-demo-20261203/runtime/node-v24.23.0-linux-x64/bin/node /home/tmluser2/escrow-public-demo-20261203/source/frontend/node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 18100
+
+[Install]
+WantedBy=default.target

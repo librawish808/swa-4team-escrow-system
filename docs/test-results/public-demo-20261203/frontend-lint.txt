@@ -1,0 +1,2 @@
+npm notice run frontend@0.1.0 npx
+npm notice run 'eslint' app/layout.tsx next.config.ts

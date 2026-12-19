@@ -1,0 +1,20 @@
+{
+  "python": "3.12.16 (main, Nov 24 2026, 05:00:06) [GCC 14.2.0]",
+  "sqlite": "3.46.1",
+  "platform": "Linux-5.15.0-1081-oracle-x86_64-with-glibc2.41",
+  "packages": {
+    "fastapi": "0.165.0",
+    "starlette": "1.10.0",
+    "uvicorn": "0.54.0",
+    "pydantic": "2.14.4",
+    "pydantic_core": "2.50.5",
+    "psycopg": "3.3.9",
+    "anyio": "4.16.0",
+    "h11": "0.16.0"
+  },
+  "files": {
+    "/usr/local/bin/python3.12": "0e6475dfda68a9b2d93501449fc47593ca169010e8f4881577b97463fd0c1263",
+    "/usr/local/lib/libpython3.12.so.1.0": "13815e4cb4df4a16a83e36e59f197b7dbb7e01dab65fa6437be0c2bbc10b5184",
+    "/usr/local/lib/python3.12/lib-dynload/_sqlite3.cpython-312-x86_64-linux-gnu.so": "91b141970b89aabda66c1518c86deb0d71bd332f32bedd01067bb4e757ce95d0"
+  }
+}

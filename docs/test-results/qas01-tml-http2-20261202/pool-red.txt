@@ -1,0 +1,23 @@
+test_assignments_closure_order_and_retention_match_stock (test_qas01_client_pool.ClientPoolTests.test_assignments_closure_order_and_retention_match_stock) ... ok
+test_real_tcp_reuses_connections_and_recovers_after_cancellation (test_qas01_client_pool.ClientPoolTests.test_real_tcp_reuses_connections_and_recovers_after_cancellation) ... ok
+test_retaining_1000_connections_avoids_nested_idle_scans (test_qas01_client_pool.ClientPoolTests.test_retaining_1000_connections_avoids_nested_idle_scans) ... FAIL
+test_version_change_requires_explicit_revalidation (test_qas01_client_pool.ClientPoolTests.test_version_change_requires_explicit_revalidation) ... ok
+
+======================================================================
+FAIL: test_retaining_1000_connections_avoids_nested_idle_scans (test_qas01_client_pool.ClientPoolTests.test_retaining_1000_connections_avoids_nested_idle_scans)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/kjy/.local/share/uv/python/cpython-3.12.16-macos-aarch64-none/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/Users/kjy/Desktop/Codes/university/university_26-2/software_architecture/escrow-system/backend/tests/test_qas01_client_pool.py", line 72, in test_retaining_1000_connections_avoids_nested_idle_scans
+    self.assertLessEqual(sum(c.idle_calls for c in pool.connections), 2000)
+AssertionError: 1001000 not less than or equal to 2000
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.269s
+
+FAILED (failures=1)
