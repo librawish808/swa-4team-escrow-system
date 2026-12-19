@@ -1,0 +1,37 @@
+@startuml UC4_UC6_ConcurrentRequests
+skinparam defaultFontName "Apple SD Gothic Neo"
+hide footbox
+title UC4·UC6 - 통합 고객 API 동시 요청 (운송장 요청이 먼저 잠금을 얻은 예)
+actor 판매자 as Seller
+actor 구매자 as Buyer
+participant "운송장 API" as A
+participant "취소 API" as C
+participant "CustomerStore / DB" as DB
+participant "TransactionService" as S
+participant "택배 Mock" as D
+Seller -> A : 운송장 등록 (클라이언트 버전 없음)
+A -> DB : atomic() / 요청 단위 잠금 획득
+Buyer -> C : 취소 요청 (클라이언트 버전 없음)
+C -> DB : atomic() 진입 대기
+note over A,DB
+SQLite BEGIN IMMEDIATE + 연결 잠금
+PostgreSQL 스키마 단위 advisory lock
+end note
+A -> S : register_waybill(id, seller_id, waybill_no)
+S -> D : register_waybill(id, waybill_no)
+D --> S : 조회 성공
+S -> DB : WAYBILL_REGISTERED 저장\n서버가 읽은 version 조건 UPDATE
+S --> A : 성공
+A -> DB : 이벤트 저장 후 COMMIT / 잠금 해제
+A --> Seller : 등록 완료
+DB --> C : 잠금 획득 / 최신 거래 조회
+C -> S : cancel_transaction(id, actor_id)
+S -> S : 정책 검사: 운송장 등록 후 취소 거절
+S --> C : REJECTED
+C -> DB : 예외에 따른 ROLLBACK / 잠금 해제
+C --> Buyer : HTTP 409 (환불 호출 없음)
+note over C,S
+취소가 먼저 잠금을 얻어 환불을 시작하면 반대 요청이 거절됨
+통합 경로에는 WAYBILL_PROCESSING 선점 단계가 없음
+end note
+@enduml

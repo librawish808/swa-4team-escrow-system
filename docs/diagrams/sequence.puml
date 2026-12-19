@@ -1,387 +1,451 @@
-
 @startuml UC1_TransactionCreation
-title UC1 - 거래 등록
-
-actor "판매자" as Seller
-participant ":TransactionController" as C
-participant ":TransactionService" as S
-participant ":Transaction" as T
-participant ":TransactionRepository" as R
-
-Seller -> C : 1: createTransaction(sellerId, amount)
-C -> S : 1.1: createTransaction(sellerId, amount)
-
-create T
-S -> T : 1.1.1: create(sellerId, amount)
-T --> S : transaction
-
-note right of T
-  Initial status:
-  WAITING_BUYER
-
-  Generate transaction ID
-  and invitation token
+title UC1 - 거래 등록 (통합 고객 API)
+skinparam defaultFontName "Apple SD Gothic Neo"
+skinparam sequenceMessageAlign center
+hide footbox
+actor "거래 사용자" as U
+participant "Customer API" as C
+participant "CustomerStore" as W
+participant "TransactionService" as S
+participant "TransactionRepository" as R
+participant "SimpleTransactionPolicy" as P
+participant "SqlRequestGuard" as G
+participant "Transaction" as T
+participant "BankPort / 은행 Mock" as B
+participant "DeliveryPort / 택배 Mock" as D
+U -> C : POST /api/customer/transactions (title, description, amount)
+C -> W : atomic() 진입
+W -> R : atomic() / 요청 단위 트랜잭션 시작
+note over W,R
+SQLite: BEGIN IMMEDIATE + 연결 잠금
+PostgreSQL: 트랜잭션 + 스키마 단위 advisory lock
+중첩 atomic()/save()는 여기서 별도 커밋하지 않음
 end note
-
-S -> R : 1.1.2: save(transaction)
-R --> S : saved
-S --> C : transaction
-C --> Seller : transaction ID, invitation token
-
+C -> S : create_transaction(user.id, amount)
+S -> T : create(seller_id, amount)
+T --> S : UUID, 초대 토큰, WAITING_BUYER, version=0
+S -> R : save(tx) / 최초 INSERT
+R --> S : saved (아직 미커밋)
+S --> C : tx
+C -> W : 긴 초대 토큰으로 교체\n거래 제목/설명 및 CREATED 이벤트 저장
+C -> W : 상세 정보/이벤트 저장, 응답 데이터 구성
+C -> W : atomic() 정상 종료
+W -> R : 최외곽 트랜잭션 COMMIT
+C --> U : 거래 화면 데이터
+note over C,R
+예외로 종료하면 최외곽 트랜잭션 ROLLBACK
+인증/CSRF/입력 오류의 세부 흐름은 생략
+end note
 @enduml
-
 
 @startuml UC2_JoinTransaction
-title UC2 - 구매자 거래 참여
-
-actor "구매자" as Buyer
-participant ":TransactionController" as C
-participant ":TransactionService" as S
-participant ":TransactionRepository" as R
-participant ":TransactionPolicy" as P
-participant ":Transaction" as T
-
-Buyer -> C : 1: joinTransaction(id, buyerId, token)
-C -> S : 1.1: joinTransaction(id, buyerId, token)
-
-S -> R : 1.1.1: findById(id)
-R --> S : transaction
-
-S -> P : 1.1.2: validateJoin(transaction, buyerId, token)
-P --> S : validation result
-
-alt Join allowed
-    S -> T : 1.1.3: attachBuyer(buyerId)
-
-    note right of T
-      WAITING_BUYER
-      ->
-      WAITING_DEPOSIT
-    end note
-
-    S -> R : 1.1.4: save(transaction)
-    R --> S : saved
-    S --> C : success
-    C --> Buyer : join success
-else Join rejected
-    S --> C : validation error
-    C --> Buyer : join rejected
+title UC2 - 구매자 거래 참여 (통합 고객 API)
+skinparam defaultFontName "Apple SD Gothic Neo"
+skinparam sequenceMessageAlign center
+hide footbox
+actor "거래 사용자" as U
+participant "Customer API" as C
+participant "CustomerStore" as W
+participant "TransactionService" as S
+participant "TransactionRepository" as R
+participant "SimpleTransactionPolicy" as P
+participant "SqlRequestGuard" as G
+participant "Transaction" as T
+participant "BankPort / 은행 Mock" as B
+participant "DeliveryPort / 택배 Mock" as D
+U -> C : POST /api/customer/invitations/{token}/join (recipient)
+C -> W : atomic() 진입
+W -> R : atomic() / 요청 단위 트랜잭션 시작
+note over W,R
+SQLite: BEGIN IMMEDIATE + 연결 잠금
+PostgreSQL: 트랜잭션 + 스키마 단위 advisory lock
+중첩 atomic()/save()는 여기서 별도 커밋하지 않음
+end note
+C -> W : invited(token): 거래 조회
+alt 이미 같은 구매자
+  C -> C : 현재 거래 화면 구성 (중복 참여 생략)
+else 새 참여
+  C -> S : join_transaction(id, user.id, token)
+  S -> R : find_by_id(id)
+  R --> S : tx
+  S -> P : validate_join(tx, buyer_id, token)
+  P --> S : 허용 여부
+  alt 참여 허용
+    S -> T : attach_buyer(buyer_id)
+    note right of T : WAITING_BUYER -> WAITING_DEPOSIT
+    S -> R : save(tx) / version 조건 UPDATE
+    R --> S : saved (미커밋)
+    S --> C : JOINED
+    C -> W : 수령 정보 및 JOINED 이벤트 저장
+  else 거절
+    S --> C : REJECTED
+    C -> C : HTTP 409 예외 -> rollback
+  end
 end
-
+C -> W : 상세 정보/이벤트 저장, 응답 데이터 구성
+C -> W : atomic() 정상 종료
+W -> R : 최외곽 트랜잭션 COMMIT
+C --> U : 거래 화면 데이터
+note over C,R
+예외로 종료하면 최외곽 트랜잭션 ROLLBACK
+인증/CSRF/입력 오류의 세부 흐름은 생략
+end note
 @enduml
-
 
 @startuml UC3_DepositConfirmation
-title UC3 - 입금 확인
-
-actor "구매자" as Buyer
-participant ":TransactionController" as C
-participant ":TransactionService" as S
-participant ":TransactionRepository" as R
-participant ":BankPort" as B
-participant ":Transaction" as T
-
-Buyer -> C : 1: confirmDeposit(id)
-C -> S : 1.1: confirmDeposit(id)
-
-S -> R : 1.1.1: findById(id)
-R --> S : transaction
-
-S -> B : 1.1.2: checkDeposit(id)
-B --> S : deposit result
-
-alt Deposit confirmed
-    S -> T : 1.1.3: markDepositConfirmed()
-
-    note right of T
-      WAITING_DEPOSIT
-      ->
-      DEPOSIT_CONFIRMED
-    end note
-
-    S -> R : 1.1.4: save(transaction)
-    R --> S : saved
-    S --> C : success
-    C --> Buyer : deposit confirmed
-
-else Deposit not confirmed
-    S --> C : deposit pending
-    C --> Buyer : waiting for deposit
-
-else Bank unavailable
-    S --> C : confirmation unavailable
-    C --> Buyer : confirmation pending
+title UC3 - 테스트 입금 확인 (통합 고객 API)
+skinparam defaultFontName "Apple SD Gothic Neo"
+skinparam sequenceMessageAlign center
+hide footbox
+actor "거래 사용자" as U
+participant "Customer API" as C
+participant "CustomerStore" as W
+participant "TransactionService" as S
+participant "TransactionRepository" as R
+participant "SimpleTransactionPolicy" as P
+participant "SqlRequestGuard" as G
+participant "Transaction" as T
+participant "BankPort / 은행 Mock" as B
+participant "DeliveryPort / 택배 Mock" as D
+U -> C : POST /api/customer/transactions/{id}/test-deposit
+C -> W : atomic() 진입
+W -> R : atomic() / 요청 단위 트랜잭션 시작
+note over W,R
+SQLite: BEGIN IMMEDIATE + 연결 잠금
+PostgreSQL: 트랜잭션 + 스키마 단위 advisory lock
+중첩 atomic()/save()는 여기서 별도 커밋하지 않음
+end note
+C -> W : 거래 참여자 및 구매자 권한 확인
+alt 이미 입금 확인 이후 상태
+  C -> C : 현재 거래 반환 (은행 호출 생략)
+else WAITING_DEPOSIT
+  C -> B : make_deposit(id, amount) / Mock 입금 생성
+  C -> S : confirm_deposit(id)
+  S -> R : find_by_id(id)
+  R --> S : tx
+  S -> S : WAITING_DEPOSIT 검사
+  S -> B : check_deposit(id)
+  B --> S : 조회 상태, 입금액
+  alt 입금 존재, 금액 >= 거래 금액
+    S -> T : mark_deposit_confirmed()
+    S -> R : save(tx) / version 조건 UPDATE
+    S --> C : DEPOSIT_CONFIRMED
+    C -> W : 입금 확인 이벤트 저장
+  else UNKNOWN
+    S --> C : BANK_UNAVAILABLE
+    C -> C : HTTP 503 예외 -> rollback
+  else NOT_FOUND 또는 금액 부족
+    S --> C : DEPOSIT_NOT_FOUND / DEPOSIT_INSUFFICIENT
+  end
+else 다른 상태
+  C -> C : HTTP 409 예외 -> rollback
 end
-
+C -> W : 상세 정보/이벤트 저장, 응답 데이터 구성
+C -> W : atomic() 정상 종료
+W -> R : 최외곽 트랜잭션 COMMIT
+C --> U : 거래 화면 데이터
+note over C,R
+예외로 종료하면 최외곽 트랜잭션 ROLLBACK
+인증/CSRF/입력 오류의 세부 흐름은 생략
+end note
 @enduml
-
 
 @startuml UC4_WaybillRegistration
-title UC4 - 운송장 등록
-actor "판매자" as Seller
-participant ":TransactionController" as C
-participant ":TransactionService" as S
-participant ":TransactionRepository" as R
-participant ":TransactionPolicy" as P
-participant ":DeliveryPort" as D
-Seller -> C : registerWaybill(id, version, waybillNo)
-C -> S : registerWaybill(id, authenticatedSellerId, version, waybillNo)
-S -> R : findById(id)
-R --> S : transaction
-S -> P : validateWaybill(transaction, authenticatedSellerId)
-P --> S : validation result
-alt Registration allowed
-  S -> R : claimWaybill(id, expectedVersion, sellerId)
-  note right of R
-    Atomic conditional UPDATE:
-    status = DEPOSIT_CONFIRMED
-    AND version = expectedVersion
-    AND seller_id = authenticatedSellerId
-    Set WAYBILL_PROCESSING, version + 1
-  end note
-  R --> S : claim result (committed before return)
-  alt Claim acquired
-    S -> D : registerWaybill(id, waybillNo, requestKey)
-    D --> S : registration result
-    alt Registration successful
-      S -> R : completeWaybill(id, claimedVersion, waybillNo)
-      note right of R
-        Check claimed state and version
-        Set WAYBILL_REGISTERED, version + 1
-        Commit before returning success
-      end note
-      R --> S : finalized or conflict
-      alt Finalized
-        S --> C : success
-        C --> Seller : waybill registered
-      else Final save conflict
-        S --> C : reconciliation required
-        C --> Seller : completion not confirmed
-      end
-    else Failed or result unknown
-      note right of S
-        Keep WAYBILL_PROCESSING
-        Do not allow cancellation
-        Resolve via recovery policy
-      end note
-      S --> C : processing, recovery required
-      C --> Seller : registration not completed
+title UC4 - 운송장 등록 (통합 고객 API)
+skinparam defaultFontName "Apple SD Gothic Neo"
+skinparam sequenceMessageAlign center
+hide footbox
+actor "거래 사용자" as U
+participant "Customer API" as C
+participant "CustomerStore" as W
+participant "TransactionService" as S
+participant "TransactionRepository" as R
+participant "SimpleTransactionPolicy" as P
+participant "SqlRequestGuard" as G
+participant "Transaction" as T
+participant "BankPort / 은행 Mock" as B
+participant "DeliveryPort / 택배 Mock" as D
+U -> C : POST /api/customer/transactions/{id}/waybill (carrier, waybill_no)
+C -> W : atomic() 진입
+W -> R : atomic() / 요청 단위 트랜잭션 시작
+note over W,R
+SQLite: BEGIN IMMEDIATE + 연결 잠금
+PostgreSQL: 트랜잭션 + 스키마 단위 advisory lock
+중첩 atomic()/save()는 여기서 별도 커밋하지 않음
+end note
+C -> W : 거래 조회, 판매자 권한 검사
+alt 같은 운송장/택배사 재요청
+  C -> C : 현재 거래 반환 (추가 등록 생략)
+else 신규 등록
+  C -> W : DEPOSIT_CONFIRMED 및 운송장 중복 검사
+  C -> D : add_shipment(waybill_no, recipient_name)\n택배 Mock 데이터 생성
+  C -> S : register_waybill(id, user.id, waybill_no)
+  S -> R : find_by_id(id)
+  R --> S : tx
+  S -> P : validate_waybill(tx, seller_id)
+  P --> S : 허용 여부
+  alt 허용
+    S -> D : register_waybill(tx.id, waybill_no)
+    D --> S : 택배 조회 결과
+    alt 조회 성공
+      S -> T : mark_waybill_registered(waybill_no)
+      note right of T : DEPOSIT_CONFIRMED -> WAYBILL_REGISTERED
+      S -> R : save(tx) / WHERE id=? AND version=?
+      R --> S : version + 1 (미커밋)
+      S --> C : WAYBILL_REGISTERED
+      C -> W : 택배사 및 등록 이벤트 저장
+    else UNKNOWN 또는 NOT_FOUND
+      S --> C : COURIER_UNAVAILABLE / WAYBILL_INVALID
+      C -> C : HTTP 503 / 409 예외 -> rollback
     end
-  else Claim conflict
-    S --> C : conflict
-    C --> Seller : 409 Conflict (no carrier call)
+  else 거절
+    S --> C : REJECTED -> HTTP 409 예외
   end
-else Registration rejected
-  S --> C : validation error
-  C --> Seller : registration rejected
 end
+note over S,D
+통합 구현에는 WAYBILL_PROCESSING/운송장 선점 단계가 없음
+택배 조회 후 등록 상태 저장, 요청 끝에 커밋
+end note
+C -> W : 상세 정보/이벤트 저장, 응답 데이터 구성
+C -> W : atomic() 정상 종료
+W -> R : 최외곽 트랜잭션 COMMIT
+C --> U : 거래 화면 데이터
+note over C,R
+예외로 종료하면 최외곽 트랜잭션 ROLLBACK
+인증/CSRF/입력 오류의 세부 흐름은 생략
+end note
 @enduml
-
 
 @startuml UC5_PurchaseConfirmation
-title UC5 - 구매확정 및 지급
-
-actor "구매자" as Buyer
-participant ":TransactionController" as C
-participant ":TransactionService" as S
-participant ":TransactionRepository" as R
-participant ":TransactionPolicy" as P
-participant ":RequestGuard" as G
-participant ":Transaction" as T
-participant ":BankPort" as B
-
-Buyer -> C : 1: confirmPurchase(id, buyerId, expectedVersion)
-C -> S : 1.1: confirmPurchase(id, buyerId, expectedVersion)
-
-S -> R : 1.1.1: findById(id)
-R --> S : transaction
-
-S -> P : 1.1.2: validatePurchase(transaction, buyerId)
-P --> S : validation result
-
-alt Purchase allowed
-    S -> G : 1.1.3: claimOnce(id, PAYOUT, expectedVersion)
-    G --> S : claim result
-
-    alt Claim acquired
-        S -> T : 1.1.4: startPayout()
-
-        note right of T
-          WAYBILL_REGISTERED
-          ->
-          PAYOUT_PROCESSING
-        end note
-
-        S -> R : 1.1.5: save(transaction)
-        R --> S : saved
-
-        note over S,R
-          Claim record and PAYOUT_PROCESSING committed together
-        end note
-
-        S -> B : 1.1.6: requestPayout(id, payoutKey)
-        B --> S : payout result
-
-        alt Payout successful
-            S -> T : 1.1.7: completePayout()
-
-            note right of T
-              PAYOUT_PROCESSING
-              ->
-              COMPLETED
-            end note
-
-            S -> R : 1.1.8: save(transaction)
-            R --> S : saved
-            S --> C : success
-            C --> Buyer : transaction completed
-
-        else Payout failed or pending
-            note right of S
-              Keep payout status
-              until the result is resolved
-            end note
-
-            S --> C : payout not completed
-            C --> Buyer : payout processing
-        end
-
-    else Duplicate request
-        S --> C : duplicate request
-        C --> Buyer : already processing
+title UC5 - 구매확정 및 지급 (통합 고객 API)
+skinparam defaultFontName "Apple SD Gothic Neo"
+skinparam sequenceMessageAlign center
+hide footbox
+actor "거래 사용자" as U
+participant "Customer API" as C
+participant "CustomerStore" as W
+participant "TransactionService" as S
+participant "TransactionRepository" as R
+participant "SimpleTransactionPolicy" as P
+participant "SqlRequestGuard" as G
+participant "Transaction" as T
+participant "BankPort / 은행 Mock" as B
+participant "DeliveryPort / 택배 Mock" as D
+U -> C : POST /api/customer/transactions/{id}/confirm (버전 인자 없음)
+C -> W : atomic() 진입
+W -> R : atomic() / 요청 단위 트랜잭션 시작
+note over W,R
+SQLite: BEGIN IMMEDIATE + 연결 잠금
+PostgreSQL: 트랜잭션 + 스키마 단위 advisory lock
+중첩 atomic()/save()는 여기서 별도 커밋하지 않음
+end note
+C -> W : 거래 참여자 확인, 구매자 권한 검사
+alt 이미 COMPLETED
+  C -> C : 현재 거래 반환 (재실행 생략)
+else 새 요청 또는 처리 중 재요청
+  C -> S : confirm_purchase(id, user.id)
+  S -> R : find_by_id(id)
+  R --> S : tx (서버가 읽은 version 포함)
+  S -> P : validate_purchase(tx, user.id)
+  P --> S : 허용 여부
+  alt 정책 허용
+    group _start_transfer(tx, PAYOUT) / 중첩 repo.atomic()
+      S -> G : claim_once(tx.id, PAYOUT)
+      G -> R : operation_claims INSERT ON CONFLICT DO NOTHING
+      R --> G : 새 점유 여부
+      G --> S : True / False
+      alt 점유 성공
+        S -> T : start_payout()
+        note right of T : WAYBILL_REGISTERED -> PAYOUT_PROCESSING
+        S -> R : save(tx) / version 조건 UPDATE
+        R --> S : version + 1 (최외곽 트랜잭션 안, 미커밋)
+      else 중복 또는 저장 버전 충돌
+        S -> R : 최신 거래 조회
+        S -> S : DUPLICATE_REQUEST 반환\n은행 신규 호출 생략
+      end
     end
-
-else Purchase rejected
-    S --> C : validation error
-    C --> Buyer : purchase rejected
+    alt 새 점유 및 상태 저장 성공
+      S -> B : request_payout(tx.id, tx.payout_request_key)
+      note over S,B
+요청 키는 PAYOUT-거래ID로 계산
+고객 경로의 은행 Mock 원장도 같은 DB 연결 사용
+은행 호출 전에 별도 COMMIT하지 않음
+      end note
+      B --> S : TransferResult
+      alt SUCCEEDED
+        S -> T : complete_payout()
+        S -> R : save(tx) / version 조건 UPDATE
+        note right of T : PAYOUT_PROCESSING -> COMPLETED
+        note over S,R
+완료 저장 충돌 시 최신 거래를 다시 읽고 최대 3회 시도
+이미 완료됐으면 완료 결과 반환
+        end note
+      else FAILED
+        S -> S : TRANSFER_FAILED / 관리자 확인 필요\n처리 중 상태 유지
+      else UNKNOWN / NOT_FOUND
+        S -> R : 최신 거래 조회 (_reconcile)
+        S -> S : 이미 완료면 완료, 아니면 PROCESSING
+      end
+    end
+  else 정책 거절
+    S --> C : REJECTED -> HTTP 409 예외
+  end
 end
-
+S --> C : 결과
+C -> W : 상세 정보/이벤트 저장, 응답 데이터 구성
+C -> W : atomic() 정상 종료
+W -> R : 최외곽 트랜잭션 COMMIT
+C --> U : 거래 화면 데이터
+note over C,R
+예외로 종료하면 최외곽 트랜잭션 ROLLBACK
+인증/CSRF/입력 오류의 세부 흐름은 생략
+end note
 @enduml
-
 
 @startuml UC6_CancellationRefund
-title UC6 - 거래 취소 및 환불
-
-actor "거래 참여자" as User
-participant ":TransactionController" as C
-participant ":TransactionService" as S
-participant ":TransactionRepository" as R
-participant ":TransactionPolicy" as P
-participant ":RequestGuard" as G
-participant ":Transaction" as T
-participant ":BankPort" as B
-
-User -> C : 1: cancelTransaction(id, actorId, expectedVersion)
-C -> S : 1.1: cancelTransaction(id, actorId, expectedVersion)
-
-S -> R : 1.1.1: findById(id)
-R --> S : transaction
-
-S -> P : 1.1.2: validateCancellation(transaction, actorId)
-P --> S : validation result
-
-alt Cancellation allowed
-
-    alt Before deposit
-        S -> T : 1.1.3a: cancelBeforeDeposit()
-
-        note right of T
-          WAITING_BUYER
-          or WAITING_DEPOSIT
-          ->
-          CANCELLED
-        end note
-
-        S -> R : 1.1.4a: save(transaction)
-        R --> S : saved
-        S --> C : cancellation success
-        C --> User : cancelled without refund
-
-    else After deposit, before waybill
-        S -> G : 1.1.3b: claimOnce(id, REFUND, expectedVersion)
-        G --> S : claim result
-
-        alt Claim acquired
-            S -> T : 1.1.4b: startRefund()
-
-            note right of T
-              DEPOSIT_CONFIRMED
-              ->
-              REFUND_PROCESSING
-            end note
-
-            S -> R : 1.1.5b: save(transaction)
-            R --> S : saved
-
-            note over S,R
-              Claim record and REFUND_PROCESSING committed together
-              State/version check excludes WAYBILL_PROCESSING
-            end note
-
-            S -> B : 1.1.6b: requestRefund(id, refundKey)
-            B --> S : refund result
-
-            alt Refund successful
-                S -> T : 1.1.7b: completeCancellation()
-
-                note right of T
-                  REFUND_PROCESSING
-                  ->
-                  CANCELLED
-                end note
-
-                S -> R : 1.1.8b: save(transaction)
-                R --> S : saved
-                S --> C : cancellation success
-                C --> User : refund completed
-
-            else Refund failed or pending
-                S --> C : refund not completed
-                C --> User : refund processing
-            end
-
-        else Duplicate refund request
-            S --> C : duplicate request
-            C --> User : refund already processing
-        end
+title UC6 - 취소 및 환불 (통합 고객 API)
+skinparam defaultFontName "Apple SD Gothic Neo"
+skinparam sequenceMessageAlign center
+hide footbox
+actor "거래 사용자" as U
+participant "Customer API" as C
+participant "CustomerStore" as W
+participant "TransactionService" as S
+participant "TransactionRepository" as R
+participant "SimpleTransactionPolicy" as P
+participant "SqlRequestGuard" as G
+participant "Transaction" as T
+participant "BankPort / 은행 Mock" as B
+participant "DeliveryPort / 택배 Mock" as D
+U -> C : POST /api/customer/transactions/{id}/cancel (버전 인자 없음)
+C -> W : atomic() 진입
+W -> R : atomic() / 요청 단위 트랜잭션 시작
+note over W,R
+SQLite: BEGIN IMMEDIATE + 연결 잠금
+PostgreSQL: 트랜잭션 + 스키마 단위 advisory lock
+중첩 atomic()/save()는 여기서 별도 커밋하지 않음
+end note
+C -> W : 거래 참여자 확인 (취소는 판매자/구매자)
+alt 이미 CANCELLED
+  C -> C : 현재 거래 반환 (재실행 생략)
+else 새 요청 또는 처리 중 재요청
+  C -> S : cancel_transaction(id, user.id)
+  S -> R : find_by_id(id)
+  R --> S : tx (서버가 읽은 version 포함)
+  S -> P : validate_cancellation(tx, user.id)
+  P --> S : 허용 여부
+  alt 정책 허용
+    alt WAITING_BUYER / WAITING_DEPOSIT
+      S -> T : cancel_before_deposit()
+      S -> R : save(tx) / CANCELLED (환불 없음)
+    else 입금 후 환불
+    group _start_transfer(tx, REFUND) / 중첩 repo.atomic()
+      S -> G : claim_once(tx.id, REFUND)
+      G -> R : operation_claims INSERT ON CONFLICT DO NOTHING
+      R --> G : 새 점유 여부
+      G --> S : True / False
+      alt 점유 성공
+        S -> T : start_refund()
+        note right of T : DEPOSIT_CONFIRMED -> REFUND_PROCESSING
+        S -> R : save(tx) / version 조건 UPDATE
+        R --> S : version + 1 (최외곽 트랜잭션 안, 미커밋)
+      else 중복 또는 저장 버전 충돌
+        S -> R : 최신 거래 조회
+        S -> S : DUPLICATE_REQUEST 반환\n은행 신규 호출 생략
+      end
     end
-
-else Cancellation rejected
-    S --> C : validation error
-    C --> User : cancellation rejected
+    alt 새 점유 및 상태 저장 성공
+      S -> B : request_refund(tx.id, tx.refund_request_key)
+      note over S,B
+요청 키는 REFUND-거래ID로 계산
+고객 경로의 은행 Mock 원장도 같은 DB 연결 사용
+은행 호출 전에 별도 COMMIT하지 않음
+      end note
+      B --> S : TransferResult
+      alt SUCCEEDED
+        S -> T : complete_cancellation()
+        S -> R : save(tx) / version 조건 UPDATE
+        note right of T : REFUND_PROCESSING -> CANCELLED
+        note over S,R
+완료 저장 충돌 시 최신 거래를 다시 읽고 최대 3회 시도
+이미 완료됐으면 완료 결과 반환
+        end note
+      else FAILED
+        S -> S : TRANSFER_FAILED / 관리자 확인 필요\n처리 중 상태 유지
+      else UNKNOWN / NOT_FOUND
+        S -> R : 최신 거래 조회 (_reconcile)
+        S -> S : 이미 완료면 완료, 아니면 PROCESSING
+      end
+    end
+    end
+  else 정책 거절
+    S --> C : REJECTED -> HTTP 409 예외
+  end
 end
-
+S --> C : 결과
+C -> W : 상세 정보/이벤트 저장, 응답 데이터 구성
+C -> W : atomic() 정상 종료
+W -> R : 최외곽 트랜잭션 COMMIT
+C --> U : 거래 화면 데이터
+note over C,R
+예외로 종료하면 최외곽 트랜잭션 ROLLBACK
+인증/CSRF/입력 오류의 세부 흐름은 생략
+end note
 @enduml
 
-
 @startuml UC7_TransactionStatus
-title UC7 - 거래 상태 조회
-
-actor "거래 참여자" as User
-participant ":TransactionController" as C
-participant ":TransactionService" as S
-participant ":TransactionRepository" as R
-participant ":TransactionPolicy" as P
-participant ":Transaction" as T
-
-User -> C : 1: getTransactionStatus(id, actorId)
-C -> S : 1.1: getTransactionStatus(id, actorId)
-
-S -> R : 1.1.1: findById(id)
-R --> S : transaction
-
-S -> P : 1.1.2: validateRead(transaction, actorId)
-P --> S : validation result
-
-alt Access allowed
-    S -> T : 1.1.3: getStatus()
-    T --> S : status
-    S --> C : status
-    C --> User : current transaction status
-
-else Access denied
-    S --> C : access denied
-    C --> User : unauthorized
+title UC7 - 거래 상태 조회 및 복구 (통합 고객 API)
+skinparam defaultFontName "Apple SD Gothic Neo"
+skinparam sequenceMessageAlign center
+hide footbox
+actor "거래 사용자" as U
+participant "Customer API" as C
+participant "CustomerStore" as W
+participant "TransactionService" as S
+participant "TransactionRepository" as R
+participant "SimpleTransactionPolicy" as P
+participant "SqlRequestGuard" as G
+participant "Transaction" as T
+participant "BankPort / 은행 Mock" as B
+participant "DeliveryPort / 택배 Mock" as D
+U -> C : GET /api/customer/transactions/{id}
+C -> W : atomic() 진입
+W -> R : atomic() / 요청 단위 트랜잭션 시작
+note over W,R
+SQLite: BEGIN IMMEDIATE + 연결 잠금
+PostgreSQL: 트랜잭션 + 스키마 단위 advisory lock
+중첩 atomic()/save()는 여기서 별도 커밋하지 않음
+end note
+C -> W : transaction(id, user.id) / 참여자 확인
+note right of W
+비참여자 403, 없는 거래 404
+이 경로는 get_transaction_status()를 호출하지 않음
+end note
+C -> W : recover()
+W -> S : recover_processing_transactions()
+S -> R : find_by_status(PAYOUT_PROCESSING, REFUND_PROCESSING)
+R --> S : 처리 중 거래들 (조회한 거래에만 한정하지 않음)
+loop 각 처리 중 거래
+  S -> B : get_transfer_result(request_key)
+  B --> S : 조회 결과
+  opt NOT_FOUND
+    S -> B : 같은 키로 request_payout / request_refund
+    B --> S : 이체 결과
+  end
+  S -> S : _apply_transfer_result(tx, result)
+  opt 성공 확정
+    S -> T : complete_payout / complete_cancellation
+    S -> R : save(tx) / version 조건 UPDATE
+  end
 end
-
+S --> W : RecoveryReport
+W -> W : 복구 완료 이벤트 저장
+C -> W : transaction(id, user.id) 재조회 후 view 구성
+C -> W : atomic() 정상 종료
+W -> R : 최외곽 트랜잭션 COMMIT
+C --> U : 거래 화면 데이터
+note over C,R
+예외로 종료하면 최외곽 트랜잭션 ROLLBACK
+인증/CSRF/입력 오류의 세부 흐름은 생략
+end note
 @enduml
