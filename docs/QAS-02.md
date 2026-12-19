@@ -20,7 +20,7 @@
 
 실제 PostgreSQL과 외부 Mock을 사용한 서비스 계층 동시 경합 100회에서 매회 성공 1건·충돌 1건을 확인했다. 거래당 외부 호출은 1건이며 DB 상태와 Mock 결과의 불일치는 0건이었다. 세부 결과와 제한은 [검증 기록](../backend/docs/qas02-validation.md)에 정리했다.
 
-이 문서는 `backend/app/transaction_service.py`의 QAS-02 개별 구현을 설명한다. 통합 고객 API의 거래 서비스는 별도 구현이며, 동일한 처리 순서와 커밋 경계를 사용한다고 가정하지 않는다. 자동 복구와 작업 이력 영속화는 후속 연동 범위다.
+이 문서의 PostgreSQL 100회 결과는 `backend/app/transaction_service.py`의 QAS-02 개별 구현에 해당한다. 통합 고객 API는 `backend/app/transaction/service.py`에서 같은 선점·커밋 후 외부 호출 원칙을 적용하고, 기존 QAS-01 반품 서비스 및 QAS-03 복구와 같은 고객 거래를 통해 연결한다. 연결 범위와 테스트 방법은 [백엔드 안내](../backend/README.md#고객-거래와-qas-010203-연결)를 참고한다. 개별 PostgreSQL 결과를 새 고객 API 전체의 검증 결과로 해석하지 않는다.
 
 ## 관련 자료
 

@@ -156,3 +156,26 @@ backend 디렉터리에서:
 기본적으로 전체 처리 동시 경쟁을 100회 실행합니다. `QAS02_ROUNDS=1`로 빠른 확인이 가능합니다.
 각 경쟁에서 성공 1건, 충돌 1건, 외부 Mock 호출 1건과 DB 최종 결과 일치를 검사합니다.
 권한/버전, 외부 실패/불명확/타임아웃 시 재실행 차단도 확인합니다.
+
+## 고객 거래와 QAS-01·02·03 연결
+
+고객 API의 기본 거래는 `app/transaction/service.py`를 사용한다. 운송장 등록은 `WAYBILL_PROCESSING`, 지급·환불은 `PAYOUT_PROCESSING`·`REFUND_PROCESSING`을 저장·커밋한 후 외부 Port를 호출한다. 저장소는 기존 상태·버전·소유자 조건을 하나의 UPDATE로 검사한다. 선점 기록과 상태 저장은 같은 트랜잭션이며 외부 호출 동안 선점 잠금을 유지하지 않는다.
+
+반품은 기존 QAS-01의 `app/service.py`, `PolicyController`, `ReturnPolicy`, `DeadlineRecoveryRunner`를 재사용한다. `app/customer/returns.py`는 고객 거래의 DB와 기존 반품 서비스 사이의 저장소 어댑터다. 별도의 데모 거래를 복제하지 않고 같은 고객 거래 ID·버전·은행 원장과 QAS-03 요청 키를 사용한다. 정책 클래스는 서비스가 준비한 사실만 읽어 판단하고, DB 저장은 저장소가 수행한다.
+
+흐름은 고객 거래의 운송장 등록 → 구매자 반품 요청으로 지급 보류 → 판매자 승인 안내와 72시간 기한 시작 → 서버 시각으로 반품 운송장 접수·커밋 → 별도 작업에서 택배 확인 → 반품 도착 시 환불 또는 기한 내 접수 없이 마감되면 지급이다. 지급·환불 결정은 같은 거래 서비스에서 선점하며, 이체 결과 미확인 시 같은 요청 키로 조회·복구한다. 고객 거래의 복구 실행 주기는 2초다.
+
+인증·CSRF 검사를 적용한 고객 경로는 다음과 같다. 기존 기술 검증용 `/api/transactions/{id}/return-waybills` 경로도 유지한다.
+
+- 구매자 `POST /api/customer/transactions/{id}/return-requests`
+- 판매자 `POST /api/customer/transactions/{id}/return-approve`
+- 구매자 `POST /api/customer/transactions/{id}/return-waybills`: `request_id`, `waybill_no`
+- 판매자 `POST /api/customer/transactions/{id}/return-arrived`: 모의 택배의 도착 확인
+
+기존 Mock 택배 규칙을 사용한다. `VALID`로 시작하는 반품 운송장은 유효, `WRONG`은 수취인 불일치, `TIMEOUT`은 결과 미확인이다. 실제 은행·택배 연동은 아니며 반품 입력 화면은 이번 수정에 포함하지 않았다. 거래 조회 응답의 `return` 필드에서 반품·보류 상태를 확인한다.
+
+```sh
+.venv/bin/python -m unittest tests.test_customer_return_integration tests.test_customer_qas_integration tests.test_customer_api tests.test_availability -v
+```
+
+검증 범위는 기본 거래·반품·마감·미확정 이체 복구의 연결이다. 기존 QAS-01 성능 수치와 QAS-02 PostgreSQL 100회 결과는 각각의 원래 시험 결과이며, 새 고객 경로의 동일한 성능 수치로 해석하지 않는다. PostgreSQL 고객 통합 검증은 `ESCROW_POSTGRES_TEST_CONFIG`를 지정한 격리 테스트 스키마에서 수행한다. 보고서의 자금 4단계 모델 전체와 고객 원장의 테이블 구성을 일대일로 확장한 변경은 아니다.

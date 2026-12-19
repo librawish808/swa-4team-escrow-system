@@ -43,6 +43,8 @@ TABLES = (
     "customer_deposits",
     "customer_transfers",
     "customer_shipments",
+    "customer_returns",
+    "customer_return_receipts",
 )
 
 
@@ -243,17 +245,22 @@ class PostgresTransactionRepository(TransactionRepository):
     def save(self, transaction):
         with self.atomic():
             result = self.connection.execute(
-                "UPDATE transactions SET buyer_id=?,waybill_no=?,status=?,version=version+1 WHERE id=? AND version=?",
+                "UPDATE transactions SET buyer_id=?,waybill_no=?,status=?,version=version+1 WHERE id=? AND version=? AND status=? AND seller_id=? AND (buyer_id=? OR (buyer_id IS NULL AND ? IS NULL))",
                 (
                     transaction.buyer_id,
                     transaction.waybill_no,
                     transaction.status.value,
                     transaction.id,
                     transaction.version,
+                    transaction._stored_status.value,
+                    transaction.seller_id,
+                    transaction._stored_buyer_id,
+                    transaction._stored_buyer_id,
                 ),
             )
             if result.rowcount == 1:
                 transaction.version += 1
+                transaction.remember_persisted()
                 return
             if self.connection.execute(
                 "SELECT 1 FROM transactions WHERE id=?", (transaction.id,)
@@ -272,3 +279,4 @@ class PostgresTransactionRepository(TransactionRepository):
                     transaction.version,
                 ),
             )
+            transaction.remember_persisted()

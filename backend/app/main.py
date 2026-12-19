@@ -76,6 +76,7 @@ def create_app(
     customer_postgres_schema=None,
     carrier_delay_seconds=3.0,
     supabase_verifier=None,
+    customer_return_runner_enabled=True,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -124,6 +125,9 @@ def create_app(
             ))
         else:
             customer_store = CustomerStore(str(customer_path))
+        customer_store.return_service.delivery = MockDeliveryPort(carrier_delay_seconds)
+        customer_return_runner = DeadlineRecoveryRunner(customer_store.return_service, transfer_interval=2.0)
+        app.state.customer_return_runner = customer_return_runner
         app.state.customer_store = customer_store
         app.state.service = qas01_service
         app.state.benchmark_lock = asyncio.Lock()
@@ -131,10 +135,13 @@ def create_app(
         app.state.qas3_lock = asyncio.Lock()
         app.state.waybill_writer = WaybillWriter()
         await runner.start()
+        if customer_return_runner_enabled:
+            await customer_return_runner.start()
         try:
             yield
         finally:
             await app.state.waybill_writer.close()
+            await customer_return_runner.stop()
             await runner.stop()
             repository.close()
             customer_store.close()

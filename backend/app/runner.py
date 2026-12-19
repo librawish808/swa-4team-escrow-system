@@ -9,10 +9,20 @@ logger = logging.getLogger(__name__)
 
 
 class DeadlineRecoveryRunner:
-    def __init__(self, service: TransactionService, verification_workers=4):
+    def __init__(self, service: TransactionService, verification_workers=4, transfer_interval=0.1):
         self.service = service
         self.verification_workers = verification_workers
         self.tasks = []
+        self.transfer_interval = transfer_interval
+
+    @staticmethod
+    async def _thread_call(operation, *args):
+        work = asyncio.create_task(asyncio.to_thread(operation, *args))
+        try:
+            return await asyncio.shield(work)
+        except asyncio.CancelledError:
+            await work
+            raise
 
     async def start(self):
         self.tasks = [
@@ -33,7 +43,7 @@ class DeadlineRecoveryRunner:
     async def deadlines(self):
         while True:
             try:
-                await asyncio.to_thread(self.service.process_due_deadlines)
+                await self._thread_call(self.service.process_due_deadlines)
             except Exception:
                 logger.exception(
                     "Deadline processing failed; retaining persisted work for next tick"
@@ -43,7 +53,7 @@ class DeadlineRecoveryRunner:
     async def verifications(self):
         while True:
             try:
-                receipt = await asyncio.to_thread(
+                receipt = await self._thread_call(
                     self.service.repository.claim_receipt, self.service.clock()
                 )
                 if receipt:
@@ -63,4 +73,4 @@ class DeadlineRecoveryRunner:
                 logger.exception(
                     "Mock transfer failed; retrying persisted instruction with same key"
                 )
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(self.transfer_interval)

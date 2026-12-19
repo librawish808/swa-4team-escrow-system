@@ -59,12 +59,14 @@ class TransactionService:
         guard: RequestGuard,
         bank: BankPort,
         delivery: DeliveryPort,
+        context_loader=None,
     ) -> None:
         self.repo = repository
         self.policy = policy
         self.guard = guard
         self.bank = bank
         self.delivery = delivery
+        self.context_loader = context_loader
 
     # ---------------- UC1~UC7 ----------------
     def create_transaction(self, seller_id: str, amount: int) -> Transaction:
@@ -101,13 +103,24 @@ class TransactionService:
         decision = self.policy.validate_waybill(tx, seller_id)
         if not decision.allowed:
             return self._result(tx, "REJECTED", decision.reason)
+        try:
+            with self.repo.atomic():
+                tx.start_waybill(waybill_no)
+                self.repo.save(tx)
+        except ConcurrentModificationError:
+            return self._result(self._load(tx.id), "REJECTED", "다른 요청이 먼저 거래를 변경했습니다")
+        # The processing state and waybill payload are durable before carrier I/O.
         shipment = self.delivery.register_waybill(tx.id, waybill_no)
         if shipment.status == LookupStatus.UNKNOWN:
             return self._result(tx, "COURIER_UNAVAILABLE", "택배 시스템 응답 없음. 잠시 후 다시 등록하세요")
         if shipment.status == LookupStatus.NOT_FOUND:
             return self._result(tx, "WAYBILL_INVALID", "택배사에 없는 운송장 번호입니다")
-        tx.mark_waybill_registered(waybill_no)
-        self.repo.save(tx)
+        try:
+            tx.mark_waybill_registered(waybill_no)
+            self.repo.save(tx)
+        except ConcurrentModificationError:
+            latest = self._load(tx.id)
+            return self._result(latest, "WAYBILL_REGISTERED" if latest.status == S.WAYBILL_REGISTERED else "PROCESSING")
         return self._result(tx, "WAYBILL_REGISTERED")
 
     def confirm_purchase(self, transaction_id: str, buyer_id: str) -> ServiceResult:
@@ -147,6 +160,20 @@ class TransactionService:
     def recover_processing_transactions(self) -> RecoveryReport:
         """처리 중인 지급·환불을 은행 기록과 맞춘다. ExpirationJob이 주기적으로 호출한다."""
         report = RecoveryReport()
+        for tx in self.repo.find_by_status([S.WAYBILL_PROCESSING]):
+            report.checked += 1
+            shipment = self.delivery.get_shipment_status(tx.id, tx.waybill_no)
+            if shipment.status != LookupStatus.FOUND:
+                report.still_processing += 1
+                continue
+            try:
+                tx.mark_waybill_registered(tx.waybill_no)
+                self.repo.save(tx)
+            except ConcurrentModificationError:
+                report.skipped += 1
+                continue
+            report.completed += 1
+            report.outcomes.append((tx.id, "WAYBILL", "WAYBILL_REGISTERED"))
         for tx in self.repo.find_by_status([S.PAYOUT_PROCESSING, S.REFUND_PROCESSING]):
             report.checked += 1
             is_payout = tx.status == S.PAYOUT_PROCESSING
@@ -240,6 +267,8 @@ class TransactionService:
         tx = self.repo.find_by_id(transaction_id)
         if tx is None:
             raise TransactionNotFound(transaction_id)
+        if self.context_loader is not None:
+            tx.return_context = self.context_loader(tx)
         return tx
 
     @staticmethod
