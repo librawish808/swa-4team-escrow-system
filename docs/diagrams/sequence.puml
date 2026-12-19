@@ -1,0 +1,387 @@
+
+@startuml UC1_TransactionCreation
+title UC1 - 거래 등록
+
+actor "판매자" as Seller
+participant ":TransactionController" as C
+participant ":TransactionService" as S
+participant ":Transaction" as T
+participant ":TransactionRepository" as R
+
+Seller -> C : 1: createTransaction(sellerId, amount)
+C -> S : 1.1: createTransaction(sellerId, amount)
+
+create T
+S -> T : 1.1.1: create(sellerId, amount)
+T --> S : transaction
+
+note right of T
+  Initial status:
+  WAITING_BUYER
+
+  Generate transaction ID
+  and invitation token
+end note
+
+S -> R : 1.1.2: save(transaction)
+R --> S : saved
+S --> C : transaction
+C --> Seller : transaction ID, invitation token
+
+@enduml
+
+
+@startuml UC2_JoinTransaction
+title UC2 - 구매자 거래 참여
+
+actor "구매자" as Buyer
+participant ":TransactionController" as C
+participant ":TransactionService" as S
+participant ":TransactionRepository" as R
+participant ":TransactionPolicy" as P
+participant ":Transaction" as T
+
+Buyer -> C : 1: joinTransaction(id, buyerId, token)
+C -> S : 1.1: joinTransaction(id, buyerId, token)
+
+S -> R : 1.1.1: findById(id)
+R --> S : transaction
+
+S -> P : 1.1.2: validateJoin(transaction, buyerId, token)
+P --> S : validation result
+
+alt Join allowed
+    S -> T : 1.1.3: attachBuyer(buyerId)
+
+    note right of T
+      WAITING_BUYER
+      ->
+      WAITING_DEPOSIT
+    end note
+
+    S -> R : 1.1.4: save(transaction)
+    R --> S : saved
+    S --> C : success
+    C --> Buyer : join success
+else Join rejected
+    S --> C : validation error
+    C --> Buyer : join rejected
+end
+
+@enduml
+
+
+@startuml UC3_DepositConfirmation
+title UC3 - 입금 확인
+
+actor "구매자" as Buyer
+participant ":TransactionController" as C
+participant ":TransactionService" as S
+participant ":TransactionRepository" as R
+participant ":BankPort" as B
+participant ":Transaction" as T
+
+Buyer -> C : 1: confirmDeposit(id)
+C -> S : 1.1: confirmDeposit(id)
+
+S -> R : 1.1.1: findById(id)
+R --> S : transaction
+
+S -> B : 1.1.2: checkDeposit(id)
+B --> S : deposit result
+
+alt Deposit confirmed
+    S -> T : 1.1.3: markDepositConfirmed()
+
+    note right of T
+      WAITING_DEPOSIT
+      ->
+      DEPOSIT_CONFIRMED
+    end note
+
+    S -> R : 1.1.4: save(transaction)
+    R --> S : saved
+    S --> C : success
+    C --> Buyer : deposit confirmed
+
+else Deposit not confirmed
+    S --> C : deposit pending
+    C --> Buyer : waiting for deposit
+
+else Bank unavailable
+    S --> C : confirmation unavailable
+    C --> Buyer : confirmation pending
+end
+
+@enduml
+
+
+@startuml UC4_WaybillRegistration
+title UC4 - 운송장 등록
+actor "판매자" as Seller
+participant ":TransactionController" as C
+participant ":TransactionService" as S
+participant ":TransactionRepository" as R
+participant ":TransactionPolicy" as P
+participant ":DeliveryPort" as D
+Seller -> C : registerWaybill(id, version, waybillNo)
+C -> S : registerWaybill(id, authenticatedSellerId, version, waybillNo)
+S -> R : findById(id)
+R --> S : transaction
+S -> P : validateWaybill(transaction, authenticatedSellerId)
+P --> S : validation result
+alt Registration allowed
+  S -> R : claimWaybill(id, expectedVersion, sellerId)
+  note right of R
+    Atomic conditional UPDATE:
+    status = DEPOSIT_CONFIRMED
+    AND version = expectedVersion
+    AND seller_id = authenticatedSellerId
+    Set WAYBILL_PROCESSING, version + 1
+  end note
+  R --> S : claim result (committed before return)
+  alt Claim acquired
+    S -> D : registerWaybill(id, waybillNo, requestKey)
+    D --> S : registration result
+    alt Registration successful
+      S -> R : completeWaybill(id, claimedVersion, waybillNo)
+      note right of R
+        Check claimed state and version
+        Set WAYBILL_REGISTERED, version + 1
+        Commit before returning success
+      end note
+      R --> S : finalized or conflict
+      alt Finalized
+        S --> C : success
+        C --> Seller : waybill registered
+      else Final save conflict
+        S --> C : reconciliation required
+        C --> Seller : completion not confirmed
+      end
+    else Failed or result unknown
+      note right of S
+        Keep WAYBILL_PROCESSING
+        Do not allow cancellation
+        Resolve via recovery policy
+      end note
+      S --> C : processing, recovery required
+      C --> Seller : registration not completed
+    end
+  else Claim conflict
+    S --> C : conflict
+    C --> Seller : 409 Conflict (no carrier call)
+  end
+else Registration rejected
+  S --> C : validation error
+  C --> Seller : registration rejected
+end
+@enduml
+
+
+@startuml UC5_PurchaseConfirmation
+title UC5 - 구매확정 및 지급
+
+actor "구매자" as Buyer
+participant ":TransactionController" as C
+participant ":TransactionService" as S
+participant ":TransactionRepository" as R
+participant ":TransactionPolicy" as P
+participant ":RequestGuard" as G
+participant ":Transaction" as T
+participant ":BankPort" as B
+
+Buyer -> C : 1: confirmPurchase(id, buyerId, expectedVersion)
+C -> S : 1.1: confirmPurchase(id, buyerId, expectedVersion)
+
+S -> R : 1.1.1: findById(id)
+R --> S : transaction
+
+S -> P : 1.1.2: validatePurchase(transaction, buyerId)
+P --> S : validation result
+
+alt Purchase allowed
+    S -> G : 1.1.3: claimOnce(id, PAYOUT, expectedVersion)
+    G --> S : claim result
+
+    alt Claim acquired
+        S -> T : 1.1.4: startPayout()
+
+        note right of T
+          WAYBILL_REGISTERED
+          ->
+          PAYOUT_PROCESSING
+        end note
+
+        S -> R : 1.1.5: save(transaction)
+        R --> S : saved
+
+        note over S,R
+          Claim record and PAYOUT_PROCESSING committed together
+        end note
+
+        S -> B : 1.1.6: requestPayout(id, payoutKey)
+        B --> S : payout result
+
+        alt Payout successful
+            S -> T : 1.1.7: completePayout()
+
+            note right of T
+              PAYOUT_PROCESSING
+              ->
+              COMPLETED
+            end note
+
+            S -> R : 1.1.8: save(transaction)
+            R --> S : saved
+            S --> C : success
+            C --> Buyer : transaction completed
+
+        else Payout failed or pending
+            note right of S
+              Keep payout status
+              until the result is resolved
+            end note
+
+            S --> C : payout not completed
+            C --> Buyer : payout processing
+        end
+
+    else Duplicate request
+        S --> C : duplicate request
+        C --> Buyer : already processing
+    end
+
+else Purchase rejected
+    S --> C : validation error
+    C --> Buyer : purchase rejected
+end
+
+@enduml
+
+
+@startuml UC6_CancellationRefund
+title UC6 - 거래 취소 및 환불
+
+actor "거래 참여자" as User
+participant ":TransactionController" as C
+participant ":TransactionService" as S
+participant ":TransactionRepository" as R
+participant ":TransactionPolicy" as P
+participant ":RequestGuard" as G
+participant ":Transaction" as T
+participant ":BankPort" as B
+
+User -> C : 1: cancelTransaction(id, actorId, expectedVersion)
+C -> S : 1.1: cancelTransaction(id, actorId, expectedVersion)
+
+S -> R : 1.1.1: findById(id)
+R --> S : transaction
+
+S -> P : 1.1.2: validateCancellation(transaction, actorId)
+P --> S : validation result
+
+alt Cancellation allowed
+
+    alt Before deposit
+        S -> T : 1.1.3a: cancelBeforeDeposit()
+
+        note right of T
+          WAITING_BUYER
+          or WAITING_DEPOSIT
+          ->
+          CANCELLED
+        end note
+
+        S -> R : 1.1.4a: save(transaction)
+        R --> S : saved
+        S --> C : cancellation success
+        C --> User : cancelled without refund
+
+    else After deposit, before waybill
+        S -> G : 1.1.3b: claimOnce(id, REFUND, expectedVersion)
+        G --> S : claim result
+
+        alt Claim acquired
+            S -> T : 1.1.4b: startRefund()
+
+            note right of T
+              DEPOSIT_CONFIRMED
+              ->
+              REFUND_PROCESSING
+            end note
+
+            S -> R : 1.1.5b: save(transaction)
+            R --> S : saved
+
+            note over S,R
+              Claim record and REFUND_PROCESSING committed together
+              State/version check excludes WAYBILL_PROCESSING
+            end note
+
+            S -> B : 1.1.6b: requestRefund(id, refundKey)
+            B --> S : refund result
+
+            alt Refund successful
+                S -> T : 1.1.7b: completeCancellation()
+
+                note right of T
+                  REFUND_PROCESSING
+                  ->
+                  CANCELLED
+                end note
+
+                S -> R : 1.1.8b: save(transaction)
+                R --> S : saved
+                S --> C : cancellation success
+                C --> User : refund completed
+
+            else Refund failed or pending
+                S --> C : refund not completed
+                C --> User : refund processing
+            end
+
+        else Duplicate refund request
+            S --> C : duplicate request
+            C --> User : refund already processing
+        end
+    end
+
+else Cancellation rejected
+    S --> C : validation error
+    C --> User : cancellation rejected
+end
+
+@enduml
+
+
+@startuml UC7_TransactionStatus
+title UC7 - 거래 상태 조회
+
+actor "거래 참여자" as User
+participant ":TransactionController" as C
+participant ":TransactionService" as S
+participant ":TransactionRepository" as R
+participant ":TransactionPolicy" as P
+participant ":Transaction" as T
+
+User -> C : 1: getTransactionStatus(id, actorId)
+C -> S : 1.1: getTransactionStatus(id, actorId)
+
+S -> R : 1.1.1: findById(id)
+R --> S : transaction
+
+S -> P : 1.1.2: validateRead(transaction, actorId)
+P --> S : validation result
+
+alt Access allowed
+    S -> T : 1.1.3: getStatus()
+    T --> S : status
+    S --> C : status
+    C --> User : current transaction status
+
+else Access denied
+    S --> C : access denied
+    C --> User : unauthorized
+end
+
+@enduml
