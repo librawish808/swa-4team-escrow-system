@@ -299,8 +299,8 @@ def logout(body: Payload, request: Request, response: Response, customer=Depends
 
 @router.get("/transactions")
 def transactions(user=Depends(actor), customer=Depends(store)):
+    customer.recover()
     with customer.atomic():
-        customer.recover()
         rows = customer.db.execute(
             "SELECT t.id FROM transactions t JOIN customer_details d ON d.transaction_id=t.id WHERE t.seller_id=? OR t.buyer_id=? ORDER BY d.created_at DESC", (user["id"], user["id"])
         ).fetchall()
@@ -323,7 +323,8 @@ def create_transaction(body: TransactionInput, user=Depends(actor), customer=Dep
 def get_transaction(transaction_id: str, user=Depends(actor), customer=Depends(store)):
     with customer.atomic():
         customer.transaction(transaction_id, user["id"])
-        customer.recover()
+    customer.recover()
+    with customer.atomic():
         return customer.view(customer.transaction(transaction_id, user["id"]), user["id"])
 
 
@@ -365,7 +366,7 @@ def require_role(tx, user_id, role):
 
 
 def require_result(result):
-    if result.code in {"REJECTED", "WAYBILL_INVALID"}:
+    if result.code in {"REJECTED", "WAYBILL_INVALID", "DUPLICATE_REQUEST"}:
         raise HTTPException(409, result.message or "현재 거래 상태에서 처리할 수 없습니다.")
     if result.code in {"BANK_UNAVAILABLE", "COURIER_UNAVAILABLE"}:
         raise HTTPException(503, result.message)
@@ -401,9 +402,13 @@ def waybill(transaction_id: str, body: WaybillInput, user=Depends(actor), custom
             raise HTTPException(409, "이미 등록된 운송장 번호입니다.")
         recipient = json.loads(row[1])
         customer.courier.add_shipment(body.waybill_no, recipient["name"])
-        require_result(customer.service.register_waybill(tx.id, user["id"], body.waybill_no))
         customer.db.execute("UPDATE customer_details SET carrier=? WHERE transaction_id=?", (body.carrier, tx.id))
-        customer.event(tx.id, "WAYBILL_REGISTERED", "판매자가 테스트 운송장을 등록했어요")
+    result = customer.service.register_waybill(tx.id, user["id"], body.waybill_no)
+    require_result(result)
+    with customer.atomic():
+        customer.db.execute("UPDATE customer_details SET carrier=? WHERE transaction_id=?", (body.carrier, tx.id))
+        if result.status == S.WAYBILL_REGISTERED:
+            customer.event(tx.id, "WAYBILL_REGISTERED", "판매자가 테스트 운송장을 등록했어요")
         return customer.view(customer.repo.find_by_id(tx.id), user["id"])
 
 
@@ -414,8 +419,9 @@ def confirm(transaction_id: str, body: Payload, user=Depends(actor), customer=De
         require_role(tx, user["id"], "buyer")
         if tx.status == S.COMPLETED:
             return customer.view(tx, user["id"])
-        result = customer.service.confirm_purchase(tx.id, user["id"])
-        require_result(result)
+    result = customer.service.confirm_purchase(tx.id, user["id"])
+    require_result(result)
+    with customer.atomic():
         if result.status == S.COMPLETED: customer.event(tx.id, "COMPLETED", "구매확정 및 테스트 지급이 완료됐어요")
         elif result.status == S.PAYOUT_PROCESSING: customer.event(tx.id, "PAYOUT_PROCESSING", "테스트 지급 결과를 확인하고 있어요")
         return customer.view(customer.repo.find_by_id(tx.id), user["id"])
@@ -427,13 +433,54 @@ def cancel(transaction_id: str, body: Payload, user=Depends(actor), customer=Dep
         tx = customer.transaction(transaction_id, user["id"])
         if tx.status == S.CANCELLED:
             return customer.view(tx, user["id"])
-        result = customer.service.cancel_transaction(tx.id, user["id"])
-        require_result(result)
+    result = customer.service.cancel_transaction(tx.id, user["id"])
+    require_result(result)
+    with customer.atomic():
         if result.status == S.CANCELLED:
             label = "거래 취소 및 테스트 환불이 완료됐어요" if customer.bank.query_deposit(tx.id)["found"] else "거래가 취소됐어요"
             customer.event(tx.id, "CANCELLED", label)
         elif result.status == S.REFUND_PROCESSING: customer.event(tx.id, "REFUND_PROCESSING", "테스트 환불 결과를 확인하고 있어요")
         return customer.view(customer.repo.find_by_id(tx.id), user["id"])
+
+
+class CustomerReturnWaybill(Payload):
+    request_id: str = Field(min_length=1, max_length=100)
+    waybill_no: str = Field(min_length=1, max_length=100, pattern=r"^[A-Z0-9-]+$")
+
+
+@router.post("/transactions/{transaction_id}/return-requests", dependencies=[Depends(csrf)])
+def request_return(transaction_id: str, body: Payload, user=Depends(actor), customer=Depends(store)):
+    service = customer.return_service
+    service.repository.request_return(transaction_id, user["id"], service.clock(), service.policy)
+    with customer.atomic():
+        return customer.view(customer.transaction(transaction_id, user["id"]), user["id"])
+
+
+@router.post("/transactions/{transaction_id}/return-approve", dependencies=[Depends(csrf)])
+def approve_return(transaction_id: str, body: Payload, user=Depends(actor), customer=Depends(store)):
+    service = customer.return_service
+    service.repository.approve_return(transaction_id, user["id"], service.clock())
+    with customer.atomic():
+        return customer.view(customer.transaction(transaction_id, user["id"]), user["id"])
+
+
+@router.post("/transactions/{transaction_id}/return-waybills", status_code=202, dependencies=[Depends(csrf)])
+def accept_return_waybill(transaction_id: str, body: CustomerReturnWaybill, user=Depends(actor), customer=Depends(store)):
+    # Authenticated wrapper of the existing QAS-01 service, not a second policy.
+    customer.return_service.register_return_waybill(transaction_id, user["id"], body.request_id, body.waybill_no)
+    with customer.atomic():
+        return customer.view(customer.transaction(transaction_id, user["id"]), user["id"])
+
+
+@router.post("/transactions/{transaction_id}/return-arrived", dependencies=[Depends(csrf)])
+async def return_arrived(transaction_id: str, body: Payload, user=Depends(actor), customer=Depends(store)):
+    with customer.atomic():
+        tx = customer.transaction(transaction_id, user["id"])
+        require_role(tx, user["id"], "seller")
+    customer.return_service.mark_mock_arrived(transaction_id)
+    await customer.return_service.dispatch_transfers()
+    with customer.atomic():
+        return customer.view(customer.transaction(transaction_id, user["id"]), user["id"])
 
 
 class CustomerHeadersMiddleware:

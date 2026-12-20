@@ -161,7 +161,7 @@ class LookupRetryTest(unittest.TestCase):
         self.sys.courier_server.set_down(True)
 
         r = self.sys.service.register_waybill(a.id, SELLER, "WB-X")
-        self.assertEqual((r.code, r.status), ("COURIER_UNAVAILABLE", S.DEPOSIT_CONFIRMED))
+        self.assertEqual((r.code, r.status), ("COURIER_UNAVAILABLE", S.WAYBILL_PROCESSING))
         self.sys.bank_server.make_deposit(b.id, AMOUNT)
         self.assertEqual(self.sys.service.confirm_deposit(b.id).code, "DEPOSIT_CONFIRMED")
 

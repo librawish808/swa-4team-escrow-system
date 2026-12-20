@@ -48,6 +48,11 @@ def sqlite_snapshot(path):
         if connection.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
             raise ValueError("Source SQLite integrity check failed")
         for name in TABLES:
+            if name in LEGACY_DEFAULT_TABLES and not connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
+            ).fetchone():
+                result["tables"][name] = dict(LEGACY_DEFAULT_TABLES[name])
+                continue
             # Table names come only from the fixed application table list.
             cursor = connection.execute(f'SELECT * FROM "{name}"')
             result["tables"][name] = {
@@ -79,6 +84,12 @@ def postgres_snapshot(connection, schema):
 
 
 LEGACY_DEFAULT_TABLES = {
+    "customer_returns": {
+        "columns": ["transaction_id", "requested_at", "return_notice_published_at", "deadline", "hold_decided_at"], "rows": [],
+    },
+    "customer_return_receipts": {
+        "columns": ["id", "transaction_id", "request_id", "waybill_no", "received_at", "status", "attempts", "next_check_at", "lease_token", "lease_until"], "rows": [],
+    },
     "customer_auth_identities": {
         "columns": ["provider", "subject", "user_id", "created_at"],
         "rows": [],

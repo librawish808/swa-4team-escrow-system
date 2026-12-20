@@ -9,6 +9,7 @@ import secrets
 import time
 import uuid
 from contextlib import contextmanager
+from functools import wraps
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -21,15 +22,15 @@ from ..external.delivery_client import DeliveryApiClient
 from ..external.errors import ExternalConnectionError
 from ..external.mock_bank import MockBankServer
 from ..external.mock_courier import MockCourierServer
-from ..reliability.policy import SimpleTransactionPolicy
 from ..reliability.request_guard import SqlRequestGuard
 from ..transaction.models import TransactionStatus as S
 from ..transaction.repository import SqliteTransactionRepository
 from ..transaction.service import TransactionService
+from .returns import RETURN_SCHEMA, CustomerReturnService, CustomerTransactionPolicy
 
 SESSION_SECONDS = 7 * 24 * 60 * 60
 
-CUSTOMER_SCHEMA_SQL = """
+CUSTOMER_SCHEMA_SQL = RETURN_SCHEMA + """
 CREATE TABLE IF NOT EXISTS customer_users (
     id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
     password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -89,18 +90,29 @@ def password_matches(password: str, encoded: str) -> bool:
     return hmac.compare_digest(password_hash(password, salt), encoded)
 
 
+def sandbox_unit(method):
+    """Commit sandbox work separately from the transaction's processing claim."""
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self.store.atomic():
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class PersistentBank(MockBankServer):
     """The external system is a labeled sandbox; its receipts survive restarts."""
     def __init__(self, store: CustomerStore):
         super().__init__()
         self.store = store
 
+    @sandbox_unit
     def make_deposit(self, transaction_id: str, amount: int) -> None:
         self.store.db.execute(
             "INSERT INTO customer_deposits VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (transaction_id, amount, f"TEST-DEP-{uuid.uuid4().hex}", now()),
         )
 
+    @sandbox_unit
     def query_deposit(self, transaction_id: str) -> dict:
         self._check_reachable()
         row = self.store.db.execute(
@@ -108,6 +120,7 @@ class PersistentBank(MockBankServer):
         ).fetchone()
         return {"found": True, "amount": row[0], "depositId": row[1], "depositedAt": row[2]} if row else {"found": False}
 
+    @sandbox_unit
     def submit_transfer(self, kind: str, transaction_id: str, request_key: str) -> dict:
         self._check_reachable()
         existing = self.query_transfer(request_key)
@@ -118,14 +131,15 @@ class PersistentBank(MockBankServer):
             "SELECT 1 FROM customer_transfers WHERE transaction_id=?", (transaction_id,)
         ).fetchone()
         status = "DONE" if dep["found"] and not opposite else "REJECTED"
-        if status == "DONE":
+        if not opposite:
             self.store.db.execute(
                 "INSERT INTO customer_transfers VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (request_key, transaction_id, kind, dep["amount"], status, f"TEST-BTX-{uuid.uuid4().hex}", now()),
+                (request_key, transaction_id, kind, dep.get("amount", 0), status, f"TEST-BTX-{uuid.uuid4().hex}", now()),
             )
             return self.query_transfer(request_key)
         return {"found": True, "requestKey": request_key, "status": status, "bankTxId": None}
 
+    @sandbox_unit
     def query_transfer(self, request_key: str) -> dict:
         self._check_reachable()
         row = self.store.db.execute(
@@ -135,6 +149,7 @@ class PersistentBank(MockBankServer):
             return {"found": False, "requestKey": request_key}
         return {"found": True, "requestKey": request_key, "transactionId": row[0], "kind": row[1], "amount": row[2], "status": row[3], "bankTxId": row[4]}
 
+    @sandbox_unit
     def all_transfers(self):
         rows = self.store.db.execute("SELECT request_key FROM customer_transfers ORDER BY created_at, request_key").fetchall()
         return [self.query_transfer(row[0]) for row in rows]
@@ -151,11 +166,13 @@ class PersistentCourier(MockCourierServer):
         super().__init__()
         self.store = store
 
+    @sandbox_unit
     def add_shipment(self, waybill_no, recipient, delivered_at=None):
         self.store.db.execute(
             "INSERT INTO customer_shipments (waybill_no, recipient) VALUES (?, ?)", (waybill_no, recipient)
         )
 
+    @sandbox_unit
     def query_shipment(self, waybill_no):
         if self.down:
             raise ExternalConnectionError("test courier: unavailable")
@@ -187,11 +204,19 @@ class CustomerStore:
         self.bank = PersistentBank(self)
         self.courier = PersistentCourier(self)
         self.service = TransactionService(
-            self.repo, SimpleTransactionPolicy(), self.guard,
+            self.repo, CustomerTransactionPolicy(), self.guard,
             BankAdapter(BankApiClient(self.bank)), DeliveryAdapter(DeliveryApiClient(self.courier)),
+            context_loader=self.load_return_context,
         )
+        self.return_service = CustomerReturnService(self)
+        self.recover()
+
+    def load_return_context(self, tx):
         with self.atomic():
-            self.recover()
+            row = self.db.execute("SELECT 1 FROM customer_returns WHERE transaction_id=?", (tx.id,)).fetchone()
+            if row is None:
+                return None
+            return {"transaction": self.return_service.repository.get(tx.id), "now": self.return_service.clock()}
 
     @contextmanager
     def atomic(self):
@@ -207,11 +232,14 @@ class CustomerStore:
 
     def recover(self):
         report = self.service.recover_processing_transactions()
-        for transaction_id, _, code in report.outcomes:
-            if code == "COMPLETED":
-                self.event(transaction_id, "COMPLETED", "구매확정 및 테스트 지급 완료")
-            elif code == "CANCELLED":
-                self.event(transaction_id, "CANCELLED", "거래 취소 및 테스트 환불 완료")
+        with self.atomic():
+            for transaction_id, _, code in report.outcomes:
+                if code == "COMPLETED":
+                    self.event(transaction_id, "COMPLETED", "구매확정 및 테스트 지급 완료")
+                elif code == "CANCELLED":
+                    self.event(transaction_id, "CANCELLED", "거래 취소 및 테스트 환불 완료")
+                elif code == "WAYBILL_REGISTERED":
+                    self.event(transaction_id, "WAYBILL_REGISTERED", "운송장 확인 및 등록 완료")
 
     def user(self, user_id):
         row = self.db.execute("SELECT id,name,email FROM customer_users WHERE id=?", (user_id,)).fetchone()
@@ -304,6 +332,10 @@ class CustomerStore:
         if tx.status == S.DEPOSIT_CONFIRMED and role == "seller": actions.append("register_waybill")
         if tx.status == S.WAYBILL_REGISTERED and role == "buyer": actions.append("confirm_purchase")
         if tx.status in (S.WAITING_BUYER, S.WAITING_DEPOSIT, S.DEPOSIT_CONFIRMED): actions.append("cancel")
+        has_return = self.db.execute("SELECT 1 FROM customer_returns WHERE transaction_id=?", (tx.id,)).fetchone()
+        return_state = self.return_service.get_transaction_status(tx.id, actor_id) if has_return else None
+        if return_state and return_state["payment_held"] and "confirm_purchase" in actions:
+            actions.remove("confirm_purchase")
         events = self.db.execute("SELECT id,kind,label,created_at FROM customer_events WHERE transaction_id=? ORDER BY created_at, id", (tx.id,)).fetchall()
         dep = self.db.execute("SELECT reference FROM customer_deposits WHERE transaction_id=?", (tx.id,)).fetchone()
         transfers = dict(self.db.execute("SELECT kind,reference FROM customer_transfers WHERE transaction_id=? AND status='DONE'", (tx.id,)).fetchall())
@@ -320,4 +352,5 @@ class CustomerStore:
             "bank": {"mode": "test", "deposit_received": bool(dep), "deposit_reference": dep[0] if dep else None,
                      "payout_reference": transfers.get("PAYOUT"), "refund_reference": transfers.get("REFUND")},
             "available_actions": actions,
+            "return": return_state,
         }

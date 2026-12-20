@@ -171,3 +171,33 @@ class CustomerPostgresTests(stories.CustomerApiTests):
                         sql.Identifier(target)
                     )
                 )
+
+
+from tests import test_customer_qas_integration as integration
+
+
+class CustomerPostgresQasIntegrationTests(CustomerPostgresTests, integration.CustomerQasIntegrationTests):
+    """Run the same commit/hold/recovery cases on an isolated PostgreSQL schema."""
+
+    def committed(self, tx):
+        with psycopg.connect(**load_settings(CONFIG), autocommit=True) as connection:
+            with connection.transaction():
+                connection.execute(sql.SQL('SET LOCAL search_path TO {}, pg_catalog').format(sql.Identifier(self.schema)))
+                return connection.execute('SELECT status FROM transactions WHERE id=%s', (tx['id'],)).fetchone()[0]
+
+
+from tests import test_customer_return_integration as return_stories
+
+
+class CustomerPostgresReturnIntegrationTests(CustomerPostgresTests, return_stories.CustomerReturnIntegrationTests):
+    def make_app(self):
+        return create_app(database_path=str(self.root / "qas.sqlite3"),
+                          customer_postgres_config=CONFIG, customer_postgres_schema=self.schema,
+                          carrier_delay_seconds=0, customer_return_runner_enabled=False)
+
+    def committed(self, tx):
+        return CustomerPostgresQasIntegrationTests.committed(self, tx)
+
+    @unittest.skip("SQLite reopen case; PostgreSQL reconnect is tested separately")
+    def test_receipt_restart_replay_and_late_request(self):
+        pass
